@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>ショップクリップ for Todoist</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header>
+    <h1>Todoist に追加</h1>
+    <span id="productCode" class="muted"></span>
+  </header>
+
+  <p id="status" class="status" hidden></p>
+
+  <section id="needToken" hidden>
+    <p>Todoist の API トークンが未設定です。</p>
+    <button id="openOptions" type="button">設定を開く</button>
+  </section>
+
+  <form id="form" hidden>
+    <label>タスク名 <span id="counter" class="muted"></span>
+      <input id="name" maxlength="300" required autocomplete="off">
+    </label>
+    <p id="fullTitle" class="muted small"></p>
+    <label>現在価格
+      <input id="price" autocomplete="off">
+    </label>
+    <label>プロジェクト
+      <select id="project"></select>
+    </label>
+    <label>セクション
+      <select id="section"></select>
+    </label>
+    <div class="row">
+      <label>優先度
+        <select id="priority">
+          <option value="4">P1</option>
+          <option value="3">P2</option>
+          <option value="2">P3</option>
+          <option value="1">P4</option>
+        </select>
+      </label>
+      <label class="grow">ラベル
+        <input id="labels" autocomplete="off">
+      </label>
+    </div>
+    <!-- Last on purpose (2026-09-16): everything above is read and confirmed,
+         then the user types. It still lands at the top of the description. -->
+    <label>メモ <span class="muted">（任意・説明欄の先頭に入ります）</span>
+      <textarea id="memo" rows="3" maxlength="1000" autocomplete="off"
+                placeholder="購入理由・比較対象・待ちたい条件など"></textarea>
+    </label>
+    <p id="duplicate" class="status warn" hidden></p>
+    <div class="actions">
+      <button id="submit" type="submit" disabled>追加</button>
+      <button id="close" type="button" class="secondary">閉じる</button>
+    </div>
+  </form>
+
+  <section id="done" hidden>
+    <p class="status ok">追加しました</p>
+    <p><a id="taskLink" href="#" target="_blank" rel="noopener">Todoist で開く</a></p>
+    <button id="closeDone" type="button">閉じる</button>
+  </section>
+
+  <footer><a id="settingsLink" href="#">設定</a></footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

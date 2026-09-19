@@ -1,0 +1,78 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1f2328;
+  --muted: #6a737d;
+  --line: #d0d7de;
+  --bg: #ffffff;
+  --accent: #1565c0;
+  --ok: #2e7d32;
+  --warn: #9a6700;
+  --error: #c62828;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6edf3;
+    --muted: #9da7b3;
+    --line: #3d444d;
+    --bg: #1e2227;
+    --accent: #5aa2f0;
+    --ok: #57ab5a;
+    --warn: #d4a72c;
+    --error: #f47067;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 14px 16px;
+  font: 13px/1.5 "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+body.popup { width: 440px; }
+body.options { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+h1 { font-size: 15px; margin: 0 0 10px; }
+h2 { font-size: 13px; margin: 18px 0 6px; }
+label { display: block; margin: 8px 0; font-weight: 600; }
+input, select, textarea {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 6px 8px;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+textarea { resize: vertical; min-height: 56px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+label.check input { display: inline-block; width: auto; margin: 0; }
+select option { background: var(--bg); color: var(--fg); }
+.row { display: flex; gap: 10px; align-items: flex-end; }
+.row > label { flex: 0 0 90px; }
+.row > .grow, .grow { flex: 1 1 auto; }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+button {
+  padding: 7px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.secondary { color: var(--fg); background: transparent; border: 1px solid var(--line); }
+button:disabled { opacity: 0.5; cursor: default; }
+.muted { color: var(--muted); font-weight: 400; }
+.small { font-size: 12px; margin: 2px 0 6px; word-break: break-all; }
+.status { margin: 8px 0; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); }
+.status.ok { color: var(--ok); border-color: var(--ok); }
+.status.warn { color: var(--warn); border-color: var(--warn); }
+.status.error { color: var(--error); border-color: var(--error); }
+.status.muted { color: var(--muted); }
+footer { margin-top: 12px; text-align: right; }
+a { color: var(--accent); }

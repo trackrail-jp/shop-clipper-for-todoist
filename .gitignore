@@ -1,0 +1,12 @@
+# Build output (the zip uploaded to the Chrome Web Store)
+dist/
+*.zip
+
+# Tooling
+node_modules/
+coverage/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

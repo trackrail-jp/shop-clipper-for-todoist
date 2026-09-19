@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "ショップクリップ for Todoist",
+  "short_name": "ショップクリップ",
+  "version": "2.0.0",
+  "description": "Amazon.co.jp・ヨドバシ.com の商品ページを、短い件名と商品リンクで Todoist に追加します。登録先はその場で選べます。",
+  "minimum_chrome_version": "120",
+  "permissions": ["contextMenus", "storage", "scripting", "activeTab", "notifications"],
+  "host_permissions": [
+    "https://api.todoist.com/*",
+    "https://www.amazon.co.jp/*",
+    "https://amazon.co.jp/*",
+    "https://www.yodobashi.com/*",
+    "https://yodobashi.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "このページを Todoist に追加",
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "quick-add": {
+      "suggested_key": { "default": "Alt+Shift+T" },
+      "description": "Todoistへすぐ追加（既定の登録先）"
+    },
+    "choose-target": {
+      "suggested_key": { "default": "Alt+Shift+Y" },
+      "description": "Todoistへ追加（登録先を選ぶ）"
+    }
+  },
+  "options_ui": {
+    "page": "src/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

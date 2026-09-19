@@ -1,0 +1,153 @@
+# ショップクリップ for Todoist
+
+> **English summary** — A Chrome extension (Manifest V3) that adds product pages from Japanese shopping sites (Amazon.co.jp, Yodobashi.com) to [Todoist](https://www.todoist.com/) with a short title and a clean product link — in one click, or through a small form where you pick the project, section, labels and a memo.
+> **Not created by, affiliated with, or supported by Todoist.**
+
+買物サイトの商品ページを、**短い件名と商品リンク**で Todoist に登録する Chrome 拡張です。
+Todoist 公式拡張の右クリック追加は「ページタイトル＋長い URL」を件名にするため、Amazon の商品ページでは件名の上限（500 字）を超えて登録できないことがあります。本拡張は件名を短くまとめ、商品名の全文や価格は説明欄に残します。
+
+- 本拡張は Todoist（Doist Inc.）が作成・提携・サポートするものではありません。
+- ライセンス: [MIT](LICENSE)
+
+---
+
+## できること
+
+| 操作 | 動き |
+| --- | --- |
+| 右クリック →「Todoistへすぐ追加」／ **Alt+Shift+T** | 既定の登録先へ 1 回で登録。同じ商品のタスクが既にあれば登録せずに知らせる |
+| 右クリック →「Todoistへ追加（登録先を選ぶ）…」／ **Alt+Shift+Y** | 小さな画面で件名・価格・プロジェクト・セクション・優先度・ラベル・メモを確認してから登録。**登録に成功すると 3 秒で自動的に閉じる**（「Todoist で開く」にマウスを載せている間は止まる） |
+| ツールバーのアイコン | 上と同じ画面。対応サイト以外のページも「ページ名＋URL」で登録できる |
+
+右クリックメニューは対応サイトのページだけに出ます。キーボードショートカットは Chrome を操作しているときだけ効きます。
+
+## 対応サイト
+
+| サイト | 登録する URL | 説明欄のコード | サイト別ラベル（任意） |
+| --- | --- | --- | --- |
+| Amazon.co.jp | `https://www.amazon.co.jp/dp/{ASIN}` | 【ASIN】 | `Shopping_Amazon` |
+| ヨドバシ.com | `https://www.yodobashi.com/product/{18桁}/` | 【商品コード】 | `Shopping_ヨドバシ` |
+
+## 登録される形式
+
+```
+件名   : [USB 3.0 延長ケーブル 1M USB 延長 タイプAオス-タイプAメス USBケーブル データ高速転送5Gbps…](https://www.amazon.co.jp/dp/B0FPCWWBCH)
+説明欄 : **【商品名】**
+         （商品名の全文）
+
+         **【現在価格】**
+         ￥999（2026-09-11 登録時点）
+
+         **【ASIN】**
+         B0FPCWWBCH
+
+         **【取込元】**
+         Chrome拡張（Amazon商品ページ）
+```
+
+- 件名は商品名を **60 字**（設定で 10〜200 字）で短くし、正規化した商品 URL へのリンクにします。どんな入力でも件名は 500 字以内に収めます
+- 「登録先を選ぶ」画面でメモを書くと、説明欄の先頭に **【メモ】** が入ります（空なら何も足しません）
+- 説明欄は、ラベルを太字・値を次の行・ブロックの間に空行、の形です（Todoist の Markdown 表示で見出しが崩れないように）
+- 重複の確認は、説明欄の【ASIN】/【商品コード】も対象にします（件名を書き換えたタスクも見つかります）
+
+## インストール
+
+- **Chrome ウェブストア版**: 準備中です
+- **開発版（このリポジトリから）**
+  1. このリポジトリを取得する（`git clone` または「Code → Download ZIP」）
+  2. Chrome で `chrome://extensions` を開き、右上の「デベロッパー モード」をオンにする
+  3. 「パッケージ化されていない拡張機能を読み込む」で **`extension`** フォルダを選ぶ
+
+## はじめの設定
+
+1. 拡張の「詳細」→「拡張機能のオプション」を開く
+2. Todoist の **設定 → 連携機能 → 開発者** にある API トークンを貼り付けて「接続テスト」
+3. 既定の登録先（プロジェクト・セクション）を選んで「保存」 — **保存するまではインボックスに登録します**
+4. 必要なら「サイト別のラベルを付ける」をオンにする（上の表のラベルが付きます）。どのサイトでも付けたいラベルは「追加ラベル」に書きます
+
+キーボードショートカットは `chrome://extensions/shortcuts` で変更できます。ほかの拡張と同じキーだと Chrome が割り当てを空にすることがあるので、そこで確認してください。
+
+## データの扱い
+
+- 本拡張が扱うのは、**利用者が操作したページ**の商品名・価格・URL・商品コード（またはページのタイトルと URL）、利用者が入力したメモ、Todoist の API トークン、設定だけです
+- 送信先は **Todoist の API（`https://api.todoist.com`）だけ**で、HTTPS で送ります。開発者のサーバーや第三者には送りません。アクセス解析・広告は使いません
+- API トークンと設定は、その PC の Chrome の中（`chrome.storage.local`）にだけ保存され、他の端末へは同期されません。拡張を削除すると消えます
+- URL からは `?` 以降の検索条件や追跡用のパラメータを取り除いて登録します。アフィリエイトのタグなどは付けません
+- プライバシーポリシーは Chrome ウェブストアでの公開時に掲載します
+
+### 権限の用途
+
+| 権限 | 用途 |
+| --- | --- |
+| `contextMenus` | 対応サイトのページの右クリックにメニューを出す |
+| `activeTab` / `scripting` | 利用者が操作したタブから、商品名・価格・URL を読み取る |
+| `storage` | API トークンと設定をこの Chrome の中に保存する |
+| `notifications` | 「すぐ追加」の結果（追加した・既にある）を知らせる |
+| `https://api.todoist.com/*` | タスクを作る・プロジェクトとセクションの一覧を読む |
+| `amazon.co.jp` / `yodobashi.com` | 対応サイトのページで商品情報を読む |
+
+---
+
+## 開発
+
+Node.js 22.8 以上（依存パッケージなし）。
+
+```
+npm test
+```
+
+- `node --test` で `test/*.test.js` を実行し、`extension/src` の**分岐・行・関数カバレッジが 90% 未満なら失敗**します
+- `popup.js` / `options.js` は画面の配線なのでカバレッジの対象外です（`test/ui.test.js` がテキストとして一部を検査）。画面の動きは実際の Chrome で確認してください
+- `test/manifest.test.js` は、手で書く `manifest.json` と実装の食い違い（ショートカット名・対応サイトの権限・版）を検査します
+- `test/encoding.test.js` は、テキストファイルが UTF-8・LF・BOM なしであることを検査します
+- GitHub Actions で push のたびに Node 22 / 24 のテストが走ります
+
+### フォルダ構成
+
+```
+extension/            … Chrome に読み込むのはここだけ
+  manifest.json
+  icons/
+  src/
+    lib.js            … 件名・説明欄などの純粋関数（サイト非依存）
+    sites/            … サイトアダプタ（サイト固有の知識はここだけ）
+      index.js        …   レジストリ
+      amazon.js
+      yodobashi.js
+    todoist.js        … Todoist API v1 クライアント
+    extract.js        … ページから情報を読む関数（executeScript で注入）
+    core.js           … 設定・下書き・重複確認・すぐ追加
+    background.js     … 右クリックメニュー・ショートカット（サービスワーカー）
+    popup.html / .js  … 登録先を選ぶ画面
+    options.html / .js… 設定画面
+    ui.css
+test/                 … Node 組み込みテストランナー用
+```
+
+### 対応サイトを追加するとき
+
+1. `extension/src/sites/<id>.js` を `amazon.js` / `yodobashi.js` と同じ形で作る
+2. `extension/src/sites/index.js` の `SITES` に足す（右クリックメニューの対象 URL はここから作られる）
+3. ⚠️ **`extension/manifest.json` の `host_permissions` にそのサイトを手で足す**（ここだけは自動で作れない）。`version` も上げる
+4. `test/sites.test.js` にテストを足し、`test/helpers.js` に実際のページで測った値を置く
+5. この README の対応サイト表を更新する
+
+- `extractSpec` はページの中へ注入されるので**プレーンなデータだけ**にする（正規表現や関数は渡らない）。正規表現が要る処理は `codeFromUrl` / `cleanPageTitle` に書く
+
+### 変えるときに気をつけること
+
+- **設定の既定値を変えるときは**、`lib.js` の `SETTINGS_VERSION` を上げ、`LEGACY_DEFAULTS` に旧い既定値を書く。保存済みの値は既定値より強いので、書かないと「既定を変えても効かない」ことになる
+- **ショートカットを増やす・名前を変えるときは**、`manifest.json` の `commands` と `background.js` の `COMMAND_*` を揃える（`test/manifest.test.js` が検査する）。Chrome の予約コマンド `_execute_action` は使わない（`chrome://extensions/shortcuts` に何のキーか分からない名前で出る）
+- **説明欄の書式は**、ブロックの間の空行を落とさない・`- ` の箇条書きにしない（Todoist の表示で次の見出しが前のブロックに吸い込まれる）
+- `contextMenus.create` / `update` は必ずコールバックを渡して `runtime.lastError` を読む（読まないと「Unchecked runtime.lastError」が出る）
+
+### リリース
+
+`manifest.json` と `package.json` の `version` を揃えて上げ（`test/manifest.test.js` が一致を検査）、`extension` フォルダの中身を zip にしてストアへ上げます。変更点は [CHANGELOG.md](CHANGELOG.md) に書きます。
+
+---
+
+## ライセンス・商標
+
+- [MIT License](LICENSE) © 2026 TrackRail
+- Todoist、Amazon.co.jp、ヨドバシ.com は、それぞれの権利者の商標または登録商標です。本拡張はこれらの会社とは関係がなく、各社が作成・提携・サポートするものではありません
