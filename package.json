@@ -13,6 +13,7 @@
     "node": ">=22.8"
   },
   "scripts": {
-    "test": "node --test --experimental-test-coverage --test-coverage-include=extension/src/**/*.js --test-coverage-branches=90 --test-coverage-lines=90 --test-coverage-functions=90 test/*.test.js"
+    "test": "node --test --experimental-test-coverage --test-coverage-include=extension/src/**/*.js --test-coverage-include=scripts/**/*.js --test-coverage-branches=90 --test-coverage-lines=90 --test-coverage-functions=90 test/*.test.js",
+    "package": "node scripts/package.js"
   }
 }
