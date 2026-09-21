@@ -1,0 +1,122 @@
+# Shop Clip for Todoist
+
+**English** ・ [日本語](./README.ja.md)
+
+A Chrome extension (Manifest V3) that files a product page from a Japanese shopping site into [Todoist](https://www.todoist.com/) as a tidy task: a short title linked to a clean product URL, with the full product name and the price kept in the description.
+
+Todoist's own extension puts "page title + full URL" in the task name. On an Amazon product page that can exceed Todoist's 500-character limit, and the task is refused. This extension shortens the title instead, and keeps everything else.
+
+> **The extension's interface is Japanese**, and its two shop adapters are Japanese stores (amazon.co.jp, yodobashi.com). Any other page can still be saved, as "page title + link".
+
+- **There is an Android version too**: [`shop-clipper-for-todoist-android`](https://github.com/trackrail-jp/shop-clipper-for-todoist-android) writes tasks in exactly the same format, from Android's share sheet. See [Relation to the Android app](#relation-to-the-android-app).
+- Not created by, affiliated with, or supported by Todoist (Doist Inc.).
+- License: [MIT](LICENSE)
+
+---
+
+## What it does
+
+| Action | What happens |
+|---|---|
+| Right click → 「Todoistへすぐ追加」 / **Alt+Shift+T** | Adds the product to your default destination in one step. If a task for the same product already exists, it says so instead of adding a duplicate. |
+| Right click → 「Todoistへ追加（登録先を選ぶ）…」 / **Alt+Shift+Y** | Opens a small window — task name, price, project, section, priority, labels, memo — and adds it when you confirm. On success it closes itself after three seconds (paused while the pointer is over 「Todoist で開く」). |
+| The toolbar icon | The same window. It also works on pages no shop adapter claims, saving them as "page title + link". |
+
+The context menu appears only on supported pages. The keyboard shortcuts work while Chrome has focus.
+
+## Supported shops
+
+| Site | Link it writes | Code block | Per-site label (optional) |
+|---|---|---|---|
+| Amazon.co.jp | `https://www.amazon.co.jp/dp/{ASIN}` | 【ASIN】 | `Shopping_Amazon` |
+| Yodobashi.com | `https://www.yodobashi.com/product/{18 digits}/` | 【商品コード】 | `Shopping_ヨドバシ` |
+| anything else | the page URL with the query string stripped | — | — |
+
+## The task it writes
+
+The task name is a Markdown link, with the product name shortened to fit:
+
+```text
+[USB 3.0 延長ケーブル 1M USB 延長 タイプAオス-タイプAメス USBケーブル データ高速転送5Gbps…](https://www.amazon.co.jp/dp/B0FPCWWBCH)
+```
+
+The description is a series of Markdown blocks, one blank line between each:
+
+```text
+**【商品名】**
+the full product name, not shortened
+
+**【現在価格】**
+￥999（2026-09-11 登録時点）
+
+**【ASIN】**
+B0FPCWWBCH
+
+**【取込元】**
+Chrome拡張（Amazon商品ページ）
+```
+
+- The task name shortens the product name to **60 characters** (10–200, configurable) and links it to the normalised product URL. Whatever the input, the name stays within Todoist's 500-character limit.
+- A memo typed in the form becomes a 【メモ】 block at the top of the description; nothing is added when it is empty.
+- Blocks are "bold label, value on the next line, blank line between blocks", so Todoist's Markdown rendering does not swallow the next heading.
+- The duplicate check also searches descriptions for the 【ASIN】/【商品コード】, so a task whose name you rewrote is still found.
+
+## Install
+
+- **Chrome Web Store**: not published yet.
+- **From this repository**
+  1. Get the repository (`git clone`, or Code → Download ZIP).
+  2. Open `chrome://extensions` and turn on **Developer mode**.
+  3. Choose "Load unpacked" and select the **`extension`** folder.
+
+## First run
+
+1. Open the extension's options page (Details → Extension options).
+2. Paste your Todoist API token (Todoist → Settings → Integrations → Developer) and press 接続テスト (test connection).
+3. Pick the default project and section, then press 保存 (save) — **until you save, tasks go to the Inbox**.
+4. Optionally turn on per-site labels. Labels you want on every task go in 追加ラベル.
+
+Shortcuts can be changed at `chrome://extensions/shortcuts`. Chrome clears an assignment that collides with another extension, so check there if a shortcut does nothing.
+
+## Privacy and data
+
+- It handles only the product name, price, URL and product code of **the page you acted on** (or that page's title and URL), the memo you type, your Todoist API token, and your settings.
+- It reads your Todoist projects and sections, and searches for tasks containing the same product code, to fill the form and to warn about duplicates. Neither is stored.
+- **It talks to `https://api.todoist.com` and nothing else**, over HTTPS. Nothing is sent to the author or to any third party. No analytics, no ads.
+- The token and the settings live in that Chrome's `chrome.storage.local` only. They are not synced to other devices, and they are deleted with the extension.
+- Query strings and tracking parameters are stripped from the URL before it is saved. No affiliate tags are added.
+- Privacy policy: https://trackrail.jp/privacy-shop-clipper-for-todoist/
+
+### Permissions
+
+| Permission | Why |
+|---|---|
+| `contextMenus` | Show the right-click menu on supported pages |
+| `activeTab` / `scripting` | Read the product name, price and URL from the tab you acted on |
+| `storage` | Keep the API token and the settings in this Chrome |
+| `notifications` | Report the result of "add now" (added / already there) |
+| `https://api.todoist.com/*` | Create tasks, read projects and sections |
+| `amazon.co.jp` / `yodobashi.com` | Read product details on supported pages |
+
+## Development
+
+Node.js 22.8 or newer. No dependencies.
+
+```text
+npm test
+```
+
+`node --test` runs `test/*.test.js` and **fails below 90% branch, line and function coverage** for `extension/src` and `scripts`. `popup.js` and `options.js` are screen wiring and are excluded from coverage — they are checked in a real Chrome instead. GitHub Actions runs the tests on Node 22 and 24 for every push.
+
+The Japanese [README.ja.md](./README.ja.md) is the reference for development: folder layout, how to add a shop adapter, what to watch when changing settings or shortcuts, and the release procedure.
+
+## Relation to the Android app
+
+The task format lives in two places — in JavaScript here, and in Kotlin in [`shop-clipper-for-todoist-android`](https://github.com/trackrail-jp/shop-clipper-for-todoist-android). **Change one, change the other.** The Android tests assert the very strings this extension's `shorten` and `buildContent` produce.
+
+The Android app starts from the system share sheet rather than a context menu, and resolves Amazon short links (`amzn.asia/d/…`) itself. It cannot read a page, so 【現在価格】 appears only when a price is typed into the form, and 【取込元】 reads `Androidアプリ（…共有）`. The context menu, the keyboard shortcuts and the page reading have no Android equivalent.
+
+## License and trademarks
+
+- [MIT License](LICENSE) © 2026 TrackRail
+- Todoist, Amazon.co.jp and Yodobashi.com are trademarks or registered trademarks of their respective owners. This extension is not created by, affiliated with, or supported by those companies.

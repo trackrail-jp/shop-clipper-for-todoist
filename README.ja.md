@@ -1,11 +1,13 @@
 # ショップクリップ for Todoist
 
-> **English summary** — A Chrome extension (Manifest V3) that adds product pages from Japanese shopping sites (Amazon.co.jp, Yodobashi.com) to [Todoist](https://www.todoist.com/) with a short title and a clean product link — in one click, or through a small form where you pick the project, section, labels and a memo.
-> **Not created by, affiliated with, or supported by Todoist.**
+**日本語** ・ [English](./README.md)
+
+> GitHub の入口に出る [`README.md`](./README.md) は英語の概要（使い方・対応サイト・データの扱い・開発）です。**フォルダ構成・対応サイトの追加手順・変えるときに気をつけること・リリース手順は、このファイルが正本**で、英語版には載せていません。
 
 買物サイトの商品ページを、**短い件名と商品リンク**で Todoist に登録する Chrome 拡張です。
 Todoist 公式拡張の右クリック追加は「ページタイトル＋長い URL」を件名にするため、Amazon の商品ページでは件名の上限（500 字）を超えて登録できないことがあります。本拡張は件名を短くまとめ、商品名の全文や価格は説明欄に残します。
 
+- **Android 版もあります**: [`trackrail-jp/shop-clipper-for-todoist-android`](https://github.com/trackrail-jp/shop-clipper-for-todoist-android) — Android の「共有」から**同じ書式で**登録します（下の「Android 版との関係」）。
 - 本拡張は Todoist（Doist Inc.）が作成・提携・サポートするものではありません。
 - ライセンス: [MIT](LICENSE)
 
@@ -151,6 +153,19 @@ test/                 … Node 組み込みテストランナー用
    - 中身は `extension` フォルダの中身だけ（`manifest.json` が zip の直下）。テスト・README・docs は入らない
    - zip の中の区切りは必ず `/`。Windows PowerShell 5.1 の `Compress-Archive` は `\` で書くことがあるので使わない
    - ファイルの並びと日時を固定しているので、同じソースからは同じ zip ができる（依存パッケージなし・`node:zlib` だけ）
+
+---
+
+## Android 版との関係
+
+スマートフォンでも同じ形で貯められるように、**Android 版**を別リポジトリで公開しています。
+
+- リポジトリ: [`trackrail-jp/shop-clipper-for-todoist-android`](https://github.com/trackrail-jp/shop-clipper-for-todoist-android)（MIT・Kotlin＋Jetpack Compose）
+- 入口は Android の**共有**。Amazon アプリ・ヨドバシ アプリ・Chrome などから共有すると、同じ件名・説明欄の書式で Todoist に登録します
+- 対応サイト・件名の短縮・説明欄のブロック・重複の確認は本拡張と同じ仕様。Amazon の短縮 URL（`amzn.asia/d/…`）は Android 版が自分で解決します（拡張はページの URL を直接読むので不要）
+- 右クリックメニュー・ショートカット・ページの読み取りは Android 版にはありません。価格は**手で入れたときだけ**【現在価格】が出ます。【取込元】は `Androidアプリ（…共有）`
+
+⚠️ **件名と説明欄の書式は、本拡張（JavaScript）と Android 版（Kotlin）の両方にあります。片方を変えたら、もう片方も直してください。** Android 版のテストは、本拡張の `shorten`／`buildContent` が返すのと同じ文字列を期待値に置いています。ファイル単位の対応表は Android 版の [`README.ja.md`](https://github.com/trackrail-jp/shop-clipper-for-todoist-android/blob/main/README.ja.md) にあります。
 
 ---
 
