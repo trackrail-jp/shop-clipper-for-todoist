@@ -11,6 +11,7 @@ import {
   stripMarkdownLinks,
   taskWebUrl,
 } from './lib.js';
+import { browserVault } from './keystore.js';
 import { createClient } from './todoist.js';
 import { extractProductInfo } from './extract.js';
 import { extractSpecTable } from './sites/index.js';
@@ -132,8 +133,10 @@ async function main() {
   $('close').addEventListener('click', () => window.close());
   $('closeDone').addEventListener('click', () => window.close());
 
-  state.settings = await loadSettings(chrome.storage.local);
+  state.settings = await loadSettings(chrome.storage.local, browserVault());
   if (!state.settings.token) {
+    // A saved token that could not be opened says so above the button.
+    if (state.settings.tokenError) setStatus(state.settings.tokenError);
     show('needToken');
     return;
   }

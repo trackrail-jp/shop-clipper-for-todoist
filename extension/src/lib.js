@@ -18,9 +18,11 @@ export const MEMO_LIMIT = 1000;
 export const DEFAULT_TARGET_LABEL = 'インボックス';
 // Bump whenever a default below changes, and record the outgoing value in
 // LEGACY_DEFAULTS so already-saved settings follow it (core.migrateSettings).
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 export const DEFAULTS = Object.freeze({
+  // Held in the clear in memory only. chrome.storage keeps it sealed under
+  // core.TOKEN_KEY (secret.js, v5); v4 and earlier stored it here in plain text.
   token: '',
   // Empty = no project_id / section_id in the request, so Todoist files the
   // task in the Inbox. The settings page lets the user pick any project.
@@ -54,6 +56,9 @@ export const LEGACY_DEFAULTS = Object.freeze({
   // saved there is the one in use - releasing it would silently move quick add
   // into the Inbox.
   3: Object.freeze({}),
+  // v5 changed no default: it moved the token from plain text to a sealed copy
+  // (core.loadSettings does the move, whatever version the settings carry).
+  4: Object.freeze({}),
 });
 
 export function collapse(text) {

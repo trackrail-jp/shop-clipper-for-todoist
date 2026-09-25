@@ -4,7 +4,13 @@ import * as bg from '../extension/src/background.js';
 import { extractProductInfo } from '../extension/src/extract.js';
 import { extractSpecTable } from '../extension/src/sites/index.js';
 import { DEFAULTS } from '../extension/src/lib.js';
-import { USB_PAGE, YODOBASHI_PAGE, fakeChrome } from './helpers.js';
+import { TOKEN_KEY, TOKEN_UNREADABLE } from '../extension/src/core.js';
+import { isSealed } from '../extension/src/secret.js';
+import { USB_PAGE, YODOBASHI_PAGE, fakeChrome, fakeIndexedDB } from './helpers.js';
+
+// background.js builds its vault on globalThis.indexedDB (keystore.js). Node has
+// none, so every test in this file shares one fake - like one Chrome profile.
+globalThis.indexedDB = fakeIndexedDB();
 
 const TAB = { id: 7 };
 const NOW = new Date(2026, 8, 11, 21, 0);
@@ -133,6 +139,47 @@ test('runQuickAdd without a token opens the settings page', async () => {
   assert.equal(api.log.optionsOpened, 1);
   assert.equal(api.log.notifications[0].title, 'APIトークンが未設定です');
   assert.equal(api.log.notifications[0].iconUrl, 'chrome-extension://abc/icons/icon128.png');
+});
+
+test('runQuickAdd names a saved token it cannot open and opens the settings page', async () => {
+  const api = fakeChrome({ storage: { [TOKEN_KEY]: { v: 1, iv: 'AAAA', data: 'AAAA' } }, pageResult: USB_PAGE });
+  const factory = clientFactory();
+  const res = await bg.runQuickAdd(api, TAB, { createClient: factory });
+  assert.equal(res.status, 'no-token');
+  assert.equal(factory.made.length, 0);
+  assert.equal(api.log.optionsOpened, 1);
+  assert.equal(api.log.notifications[0].title, 'APIトークンを読み取れませんでした');
+  assert.equal(api.log.notifications[0].message, TOKEN_UNREADABLE);
+});
+
+test('v2.1.0 seals the v2.0.0 plain token as soon as the worker starts, then uses it', async () => {
+  // An update fires onInstalled -> registerMenus -> loadSettings, before any add.
+  const api = fakeChrome({ storage: { token: 'my-token', targetLabel: 'Inbox', settingsVersion: 4 }, pageResult: USB_PAGE });
+  assert.deepEqual(await bg.rebuildMenus(api), []);
+  assert.equal(api.storage.local.data.token, undefined);
+  assert.ok(isSealed(api.storage.local.data[TOKEN_KEY]));
+  assert.ok(!JSON.stringify(api.storage.local.data).includes('my-token'));
+  // Quick add opens it with the key kept in IndexedDB.
+  const factory = clientFactory();
+  assert.equal((await bg.runQuickAdd(api, TAB, { createClient: factory, now: NOW })).status, 'added');
+  assert.equal(factory.made[0].token, 'my-token');
+});
+
+test('vaultFor takes an injected vault, else one shared vault per worker', () => {
+  const injected = { seal: async () => ({}), open: async () => '' };
+  assert.equal(bg.vaultFor({ vault: injected }), injected);
+  assert.equal(bg.vaultFor(), bg.vaultFor({}));
+});
+
+test('restrictStorage keeps storage.local from content scripts and tolerates older Chrome', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const api = fakeChrome();
+  assert.equal(await bg.restrictStorage(api), true);
+  assert.deepEqual(api.log.accessLevels, [{ accessLevel: 'TRUSTED_CONTEXTS' }]);
+  // Chrome before 140 refuses it for storage.local; a missing method is no worse.
+  assert.equal(await bg.restrictStorage(fakeChrome({ accessLevel: new Error('refused') })), false);
+  assert.equal(await bg.restrictStorage(fakeChrome({ accessLevel: false })), false);
+  assert.equal(warn.mock.callCount(), 2);
 });
 
 test('runQuickAdd adds to the default destination and shows OK', async () => {
@@ -308,7 +355,8 @@ test('onStorageChanged retitles the quick menu only for local targetLabel', () =
 
 test('install wires every listener to the handlers', async () => {
   const api = fakeChrome({ storage: { token: 'tok' }, pageResult: { url: 'https://www.amazon.co.jp/s?k=usb' } });
-  bg.install(api);
+  assert.equal(await bg.install(api), true);
+  assert.deepEqual(api.log.accessLevels, [{ accessLevel: 'TRUSTED_CONTEXTS' }]);
   await api.runtime.onInstalled.fire();
   assert.equal(api.log.menus.length, 2);
   await api.runtime.onStartup.fire();

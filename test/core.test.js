@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  LEGACY_TOKEN_KEY,
   SETTINGS_KEYS,
+  TOKEN_KEY,
+  TOKEN_UNREADABLE,
   buildTaskFromDraft,
   draftFromPage,
   findDuplicate,
@@ -15,9 +18,12 @@ import {
 import { DEFAULTS, SETTINGS_VERSION, TASK_CONTENT_LIMIT } from '../extension/src/lib.js';
 import { amazon } from '../extension/src/sites/amazon.js';
 import { yodobashi } from '../extension/src/sites/yodobashi.js';
-import { ULANZI_TITLE, USB_PAGE, YODOBASHI_PAGE, YODOBASHI_PAGE_2, fakeStorage } from './helpers.js';
+import { createVault, isSealed } from '../extension/src/secret.js';
+import { ULANZI_TITLE, USB_PAGE, YODOBASHI_PAGE, YODOBASHI_PAGE_2, fakeStorage, memoryKeyStore } from './helpers.js';
 
 const NOW = new Date(2026, 8, 11, 21, 0);
+// Real AES-GCM with the key kept in memory (keystore.js is tested on its own).
+const VAULT = createVault(memoryKeyStore());
 
 function fakeClient({ search = [], created = { id: 'NEW1' }, fail } = {}) {
   const calls = { search: [], create: [] };
@@ -65,16 +71,109 @@ test('normalizeSettings fills defaults and clamps values', () => {
 
 test('loadSettings / saveSettings round-trip through storage', async () => {
   const storage = fakeStorage({ token: 'abc', projectId: 'P2', unrelated: 1 });
-  const loaded = await loadSettings(storage);
+  const loaded = await loadSettings(storage, VAULT);
   assert.equal(loaded.token, 'abc');
   assert.equal(loaded.projectId, 'P2');
-  const saved = await saveSettings(storage, { ...loaded, sectionId: '', titleLimit: 40 });
+  const saved = await saveSettings(storage, { ...loaded, sectionId: '', titleLimit: 40 }, VAULT);
   assert.equal(storage.data.sectionId, '');
   assert.equal(storage.data.titleLimit, 40);
   assert.equal(saved.sectionId, '');
-  assert.deepEqual(SETTINGS_KEYS.sort(), Object.keys(DEFAULTS).sort());
+  assert.equal(saved.token, 'abc');
+  assert.equal((await loadSettings(storage, VAULT)).token, 'abc');
+  // The token is stored sealed only; everything else as is.
+  assert.deepEqual(SETTINGS_KEYS.sort(), Object.keys(DEFAULTS).filter((k) => k !== 'token').sort());
+  assert.equal(storage.data[LEGACY_TOKEN_KEY], undefined);
+  assert.ok(isSealed(storage.data[TOKEN_KEY]));
   const empty = { get: async () => undefined };
-  assert.equal((await loadSettings(empty)).projectId, DEFAULTS.projectId);
+  assert.equal((await loadSettings(empty, VAULT)).projectId, DEFAULTS.projectId);
+});
+
+test('v2.1.0 seals a v2.0.0 plain token on the first load and removes the plain copy', async () => {
+  // "-" never appears in Base64, so finding the token in storage means plain text.
+  const storage = fakeStorage({ token: ' my-token ', projectId: 'P', settingsVersion: 4 });
+  const loaded = await loadSettings(storage, VAULT);
+  assert.equal(loaded.token, 'my-token');
+  assert.equal(loaded.tokenError, undefined);
+  assert.ok(!(LEGACY_TOKEN_KEY in storage.data));
+  assert.ok(isSealed(storage.data[TOKEN_KEY]));
+  assert.ok(!JSON.stringify(storage.data).includes('my-token'));
+  assert.equal(storage.data.settingsVersion, SETTINGS_VERSION);
+  assert.equal(storage.data.projectId, 'P');
+  // The next load reads the sealed copy and writes nothing.
+  const before = JSON.stringify(storage.data);
+  assert.equal((await loadSettings(storage, VAULT)).token, 'my-token');
+  assert.equal(JSON.stringify(storage.data), before);
+});
+
+test('a plain token beats a stale sealed one, and an empty plain leftover is dropped', async () => {
+  // Going back to v2.0.0 and saving writes a new plain token next to the old
+  // sealed one; the plain one is the newer.
+  const storage = fakeStorage({ [TOKEN_KEY]: await VAULT.seal('old'), token: 'new', settingsVersion: 5 });
+  assert.equal((await loadSettings(storage, VAULT)).token, 'new');
+  assert.equal(await VAULT.open(storage.data[TOKEN_KEY]), 'new');
+  assert.ok(!(LEGACY_TOKEN_KEY in storage.data));
+  // v2.0.0 saved token: '' when the field was empty.
+  const leftover = fakeStorage({ [TOKEN_KEY]: await VAULT.seal('kept'), token: '', settingsVersion: 5 });
+  assert.equal((await loadSettings(leftover, VAULT)).token, 'kept');
+  assert.ok(!(LEGACY_TOKEN_KEY in leftover.data));
+  const nothing = fakeStorage({ token: '', settingsVersion: 5 });
+  assert.equal((await loadSettings(nothing, VAULT)).token, '');
+  assert.deepEqual(nothing.data, { settingsVersion: 5 });
+});
+
+test('if sealing fails, the plain token keeps working and stays for the next try', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const noIndexedDb = {
+    seal: async () => {
+      throw new Error('IndexedDB を使えません。');
+    },
+  };
+  const storage = fakeStorage({ token: 'abc', settingsVersion: 5 });
+  assert.equal((await loadSettings(storage, noIndexedDb)).token, 'abc');
+  assert.equal(storage.data.token, 'abc');
+  assert.equal(storage.data[TOKEN_KEY], undefined);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('a sealed token that cannot be opened asks for the token again', async () => {
+  // The key is gone (another vault = another key) or the copy is damaged.
+  const otherVault = createVault(memoryKeyStore());
+  const sealed = await otherVault.seal('abc');
+  for (const stored of [sealed, { v: 1, iv: 'AAAA', data: 'AAAA' }, 'garbage']) {
+    const storage = fakeStorage({ [TOKEN_KEY]: stored, projectId: 'P', settingsVersion: 5 });
+    // eslint-disable-next-line no-await-in-loop
+    const loaded = await loadSettings(storage, VAULT);
+    assert.equal(loaded.token, '');
+    assert.equal(loaded.tokenError, TOKEN_UNREADABLE);
+    assert.equal(loaded.projectId, 'P');
+    assert.deepEqual(storage.data[TOKEN_KEY], stored); // left alone until the user saves again
+  }
+});
+
+test('saveSettings seals a new token, removes it on empty, and writes nothing if sealing fails', async () => {
+  const storage = fakeStorage({ token: 'plain', settingsVersion: 4 });
+  await saveSettings(storage, { token: 'my-token', projectId: 'P' }, VAULT);
+  assert.equal(await VAULT.open(storage.data[TOKEN_KEY]), 'my-token');
+  assert.ok(!(LEGACY_TOKEN_KEY in storage.data));
+  assert.ok(!JSON.stringify(storage.data).includes('my-token'));
+  // Saved again (the settings page sends the saved token back): a fresh IV.
+  const first = storage.data[TOKEN_KEY];
+  await saveSettings(storage, { token: 'my-token', projectId: 'P' }, VAULT);
+  assert.notEqual(storage.data[TOKEN_KEY].iv, first.iv);
+  // 「トークンを削除」: an empty token removes the sealed copy.
+  const cleared = await saveSettings(storage, { token: '', projectId: 'P' }, VAULT);
+  assert.equal(cleared.token, '');
+  assert.ok(!(TOKEN_KEY in storage.data));
+  assert.equal(storage.data.projectId, 'P');
+  // Sealing fails -> nothing is written, not even the other settings.
+  const untouched = fakeStorage({ projectId: 'OLD' });
+  const failing = {
+    seal: async () => {
+      throw new Error('IndexedDB を使えません。');
+    },
+  };
+  await assert.rejects(saveSettings(untouched, { token: 'abc', projectId: 'NEW' }, failing), /IndexedDB/);
+  assert.deepEqual(untouched.data, { projectId: 'OLD' });
 });
 
 test('migrateSettings moves old defaults forward but keeps values the user chose', () => {
@@ -102,7 +201,7 @@ test('a saved Shopping_Amazon never rides along on a ヨドバシ add (v3 migrat
   // Everyone who pressed 保存 on v2 has labels: ['Shopping_Amazon'] in
   // chrome.storage.local, and a saved value always beats DEFAULTS.
   const storage = fakeStorage({ token: 'abc', labels: ['Shopping_Amazon'], settingsVersion: 2 });
-  const migrated = await loadSettings(storage);
+  const migrated = await loadSettings(storage, VAULT);
   assert.deepEqual(migrated.labels, []);
   assert.deepEqual(storage.data.labels, []);
   const draft = draftFromPage(YODOBASHI_PAGE, migrated, NOW);
@@ -129,7 +228,7 @@ test('pre-v4 installs keep the site label and their destination; new installs st
   // Inbox. An install that saved settings before v4 always had the label, so it
   // stays on, and the destination it saved is left exactly as it was.
   const old = fakeStorage({ token: 'abc', projectId: 'P', sectionId: 'S', settingsVersion: 3 });
-  const loaded = await loadSettings(old);
+  const loaded = await loadSettings(old, VAULT);
   assert.equal(loaded.siteLabels, true);
   assert.equal(loaded.projectId, 'P');
   assert.equal(loaded.sectionId, 'S');
@@ -139,7 +238,7 @@ test('pre-v4 installs keep the site label and their destination; new installs st
   assert.equal(migrateSettings({ settingsVersion: 3, siteLabels: false }).settings.siteLabels, false);
   // Nothing saved: the new defaults apply (Inbox, no site label) and nothing is written.
   const fresh = fakeStorage();
-  const clean = await loadSettings(fresh);
+  const clean = await loadSettings(fresh, VAULT);
   assert.equal(clean.siteLabels, false);
   assert.equal(clean.projectId, '');
   assert.deepEqual(fresh.data, {});
@@ -151,7 +250,7 @@ test('loadSettings rewrites the stale v1 titleLimit once (2026-09-12 regression)
   // The saved 30 outlived the 60 default, so B0CCRMZQDG came out cut at 30 字
   // ("…カメラ磁気スタンドセット…") while its description already used the v2 layout.
   const storage = fakeStorage({ token: 'abc', titleLimit: 30, targetLabel: 'X' });
-  const migrated = await loadSettings(storage);
+  const migrated = await loadSettings(storage, VAULT);
   assert.equal(migrated.titleLimit, 60);
   assert.equal(storage.data.titleLimit, 60);
   assert.equal(storage.data.settingsVersion, SETTINGS_VERSION);
@@ -161,11 +260,11 @@ test('loadSettings rewrites the stale v1 titleLimit once (2026-09-12 regression)
   );
   // Once stamped, a 30 the user picked themselves survives and nothing is written.
   const chosen = fakeStorage({ titleLimit: 30, settingsVersion: SETTINGS_VERSION });
-  assert.equal((await loadSettings(chosen)).titleLimit, 30);
+  assert.equal((await loadSettings(chosen, VAULT)).titleLimit, 30);
   assert.deepEqual(chosen.data, { titleLimit: 30, settingsVersion: SETTINGS_VERSION });
   // Nothing saved yet: defaults already apply, so storage stays empty.
   const fresh = fakeStorage();
-  assert.equal((await loadSettings(fresh)).titleLimit, 60);
+  assert.equal((await loadSettings(fresh, VAULT)).titleLimit, 60);
   assert.deepEqual(fresh.data, {});
 });
 

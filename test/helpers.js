@@ -36,6 +36,107 @@ export function fakeStorage(initial = {}) {
     set: async (obj) => {
       Object.assign(data, obj);
     },
+    // chrome.storage takes one key or an array of keys.
+    remove: async (keys) => {
+      for (const k of [].concat(keys)) delete data[k];
+    },
+  };
+}
+
+// secret.createVault's key store, in memory: add() refuses a second key the way
+// keystore.js does when another context stored one first.
+export function memoryKeyStore() {
+  const store = { key: null, adds: 0 };
+  store.load = async () => store.key;
+  store.add = async (key) => {
+    store.adds += 1;
+    if (store.key) return false;
+    store.key = key;
+    return true;
+  };
+  return store;
+}
+
+// Just enough IndexedDB for keystore.js: open (upgradeneeded on the first open
+// only), object stores keyed out of line, get / add (ConstraintError on a taken
+// key), and a transaction that completes after its requests - or aborts when an
+// error was not handled with preventDefault(). Everything fires on a later task,
+// as in the browser.
+//   failOpen   : number of open() calls to fail before one succeeds
+//   failAdd    : error name every add() fails with (e.g. 'QuotaExceededError')
+//   abortCommit: the add succeeds but the transaction then aborts
+export function fakeIndexedDB({ failOpen = 0, failAdd = null, abortCommit = false } = {}) {
+  const stores = new Map();
+  const log = { opens: 0, upgrades: 0 };
+  let openFailures = failOpen;
+  const later = (fn) => setTimeout(fn, 0);
+  const named = (name) => Object.assign(new Error(name), { name });
+
+  function transaction(name, mode) {
+    const map = stores.get(name);
+    const tx = { mode, error: null };
+    let unhandled = null;
+    const request = (run) => {
+      const req = {};
+      later(() => {
+        try {
+          req.result = run();
+          if (req.onsuccess) req.onsuccess();
+        } catch (err) {
+          req.error = err;
+          const event = { prevented: false, preventDefault() { this.prevented = true; } };
+          if (req.onerror) req.onerror(event);
+          if (!event.prevented) unhandled = err;
+        }
+      });
+      return req;
+    };
+    tx.objectStore = () => ({
+      get: (key) => request(() => map.get(key)),
+      add: (value, key) =>
+        request(() => {
+          if (failAdd) throw named(failAdd);
+          if (map.has(key)) throw named('ConstraintError');
+          map.set(key, value);
+        }),
+    });
+    // Two task hops: after every request queued in the same turn has settled.
+    later(() =>
+      later(() => {
+        if (unhandled || abortCommit) {
+          tx.error = unhandled;
+          if (tx.onabort) tx.onabort();
+        } else if (tx.oncomplete) {
+          tx.oncomplete();
+        }
+      }),
+    );
+    return tx;
+  }
+
+  const db = { createObjectStore: (name) => stores.set(name, new Map()), transaction };
+  return {
+    stores,
+    log,
+    open(name, version) {
+      const req = { name, version };
+      later(() => {
+        log.opens += 1;
+        if (openFailures > 0) {
+          openFailures -= 1;
+          req.error = named('UnknownError');
+          if (req.onerror) req.onerror();
+          return;
+        }
+        req.result = db;
+        if (!stores.size) {
+          log.upgrades += 1;
+          if (req.onupgradeneeded) req.onupgradeneeded();
+        }
+        if (req.onsuccess) req.onsuccess();
+      });
+      return req;
+    },
   };
 }
 
@@ -59,6 +160,9 @@ export function fakeChrome({
   failMenuMessage = null,
   // Menu ids whose update() should fail too (the fallback path).
   failMenuUpdateIds = [],
+  // storage.local.setAccessLevel: an Error to reject with (Chrome before 140),
+  // or false to leave the method out altogether.
+  accessLevel = true,
 } = {}) {
   const log = {
     menus: [],
@@ -70,10 +174,18 @@ export function fakeChrome({
     optionsOpened: 0,
     scripts: [],
     tabQueries: [],
+    accessLevels: [],
   };
+  const local = fakeStorage(storage);
+  if (accessLevel) {
+    local.setAccessLevel = async (options) => {
+      log.accessLevels.push(options);
+      if (accessLevel instanceof Error) throw accessLevel;
+    };
+  }
   const api = {
     log,
-    storage: { local: fakeStorage(storage), onChanged: event() },
+    storage: { local, onChanged: event() },
     runtime: {
       onInstalled: event(),
       onStartup: event(),

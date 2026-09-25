@@ -271,14 +271,16 @@ test('DEFAULTS point at the Inbox, p4, no labels - nothing personal ships', () =
 });
 
 test('every changed default is released through LEGACY_DEFAULTS (⛔ the v1.1.1 lesson)', () => {
-  assert.equal(lib.SETTINGS_VERSION, 4);
-  assert.deepEqual(Object.keys(lib.LEGACY_DEFAULTS), ['1', '2', '3']);
+  assert.equal(lib.SETTINGS_VERSION, 5);
+  assert.deepEqual(Object.keys(lib.LEGACY_DEFAULTS), ['1', '2', '3', '4']);
   assert.equal(lib.LEGACY_DEFAULTS[1].titleLimit, 30); // v1 shipped 30, v2 raised it to 60
   assert.deepEqual(lib.LEGACY_DEFAULTS[2].labels, ['Shopping_Amazon']); // v2 shipped it, v3 emptied it
   // v4 moved the default destination to the Inbox but deliberately releases
   // nothing: the only v3 installs are the author's, whose saved destination is
   // the one in use (see the comment in lib.js).
   assert.deepEqual(lib.LEGACY_DEFAULTS[3], {});
+  // v5 sealed the token (core.loadSettings moves it); no default changed.
+  assert.deepEqual(lib.LEGACY_DEFAULTS[4], {});
   // Every version below the current one must be listed, or a saved value from
   // that version keeps beating the new default (chrome.storage.local wins).
   for (let v = 1; v < lib.SETTINGS_VERSION; v += 1) assert.ok(lib.LEGACY_DEFAULTS[v], `LEGACY_DEFAULTS[${v}]`);

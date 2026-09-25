@@ -7,6 +7,7 @@
 
 import { extractProductInfo } from './extract.js';
 import { loadSettings, quickAdd } from './core.js';
+import { browserVault } from './keystore.js';
 import { createClient } from './todoist.js';
 import { DEFAULT_TARGET_LABEL, stripMarkdownLinks } from './lib.js';
 import { allUrlPatterns, extractSpecTable } from './sites/index.js';
@@ -27,6 +28,32 @@ export const COMMAND_CHOOSE = 'choose-target';
 // (README「対応サイトを追加する手順」).
 export const SHOP_PATTERNS = allUrlPatterns();
 const CONTEXTS = ['page', 'selection', 'image'];
+
+// One vault per service-worker generation; the key itself lives in IndexedDB
+// (keystore.js), so every generation and every page opens the same token.
+let sharedVault = null;
+
+export function vaultFor(deps = {}) {
+  if (deps.vault) return deps.vault;
+  if (!sharedVault) sharedVault = browserVault();
+  return sharedVault;
+}
+
+// chrome.storage.local is readable from content scripts by default. Nothing this
+// extension injects needs it (extract.js only reads the page), so keep the sealed
+// token and the settings to the extension's own pages and this worker.
+// storage.local takes the call from Chrome 140 on (a third-party report;
+// minimum_chrome_version is 120), so a refusal on an older Chrome is expected
+// and only logged. Never rejects.
+export async function restrictStorage(api) {
+  try {
+    await api.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+    return true;
+  } catch (err) {
+    console.warn('[買物→Todoist] storage.local のアクセス範囲を制限できませんでした', err.message);
+    return false;
+  }
+}
 
 export function quickMenuTitle(targetLabel) {
   return `Todoistへすぐ追加（${targetLabel || DEFAULT_TARGET_LABEL}）`;
@@ -64,17 +91,19 @@ async function createMenu(api, props) {
 // 2026-09-16 v1.4.0 reload). One promise chain makes each rebuild atomic.
 let menuQueue = Promise.resolve();
 
-export function registerMenus(api) {
-  menuQueue = menuQueue.then(() => rebuildMenus(api));
+export function registerMenus(api, deps) {
+  menuQueue = menuQueue.then(() => rebuildMenus(api, deps));
   return menuQueue;
 }
 
 // Never rejects: it returns the problems instead, so the queue above cannot be
 // poisoned by one bad run. Empty array = the menus are as they should be.
-export async function rebuildMenus(api) {
+// It also runs on onInstalled after an update, so the v2.0.0 plain token is
+// sealed (core.loadSettings) as soon as v2.1.0 starts, not on the first add.
+export async function rebuildMenus(api, deps = {}) {
   let problems = [];
   try {
-    const settings = await loadSettings(api.storage.local);
+    const settings = await loadSettings(api.storage.local, vaultFor(deps));
     await new Promise((resolve) => api.contextMenus.removeAll(resolve));
     const specs = [
       { id: MENU_QUICK, title: quickMenuTitle(settings.targetLabel) },
@@ -127,9 +156,10 @@ export function setBadge(api, tabId, text, color) {
 export async function runQuickAdd(api, tab, deps = {}) {
   const makeClient = deps.createClient || createClient;
   try {
-    const settings = await loadSettings(api.storage.local);
+    const settings = await loadSettings(api.storage.local, vaultFor(deps));
     if (!settings.token) {
-      notify(api, 'APIトークンが未設定です', '設定画面で Todoist の API トークンを登録してください。');
+      if (settings.tokenError) notify(api, 'APIトークンを読み取れませんでした', settings.tokenError);
+      else notify(api, 'APIトークンが未設定です', '設定画面で Todoist の API トークンを登録してください。');
       api.runtime.openOptionsPage();
       return { status: 'no-token' };
     }
@@ -209,6 +239,8 @@ export function install(api) {
   api.contextMenus.onClicked.addListener((info, tab) => handleMenuClick(api, info, tab));
   api.commands.onCommand.addListener((command, tab) => handleCommand(api, command, tab));
   api.storage.onChanged.addListener((changes, area) => onStorageChanged(api, changes, area));
+  // After the listeners: it is async and only narrows who can read storage.
+  return restrictStorage(api);
 }
 
 /* node:coverage ignore next 3 */

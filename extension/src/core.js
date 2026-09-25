@@ -22,7 +22,15 @@ import {
 } from './lib.js';
 import { siteForUrl } from './sites/index.js';
 
-export const SETTINGS_KEYS = Object.keys(DEFAULTS);
+// chrome.storage.local never holds the token in plain text (v2.1.0 / settings
+// v5): it is stored sealed (secret.js) under TOKEN_KEY. v2.0.0 and earlier kept
+// it in the clear under LEGACY_TOKEN_KEY; loadSettings seals it and removes that.
+export const TOKEN_KEY = 'tokenSealed';
+export const LEGACY_TOKEN_KEY = 'token';
+export const TOKEN_UNREADABLE =
+  '保存した API トークンを読み取れませんでした。設定画面でトークンを貼り直してください。';
+// Everything but the token is stored as is.
+export const SETTINGS_KEYS = Object.keys(DEFAULTS).filter((key) => key !== 'token');
 
 export function normalizeSettings(raw = {}) {
   const labels = raw.labels === undefined ? DEFAULTS.labels : parseLabels(raw.labels);
@@ -66,19 +74,67 @@ export function migrateSettings(raw = {}) {
   return { settings, migrated: true };
 }
 
-export async function loadSettings(storage) {
-  const raw = (await storage.get(SETTINGS_KEYS)) || {};
-  const { settings, migrated } = migrateSettings(raw);
-  const normalized = normalizeSettings(settings);
-  // Write the migration back so the options page and the next load agree.
-  // Nothing saved yet -> DEFAULTS already apply, so leave storage empty.
-  if (migrated && Object.keys(raw).length > 0) await storage.set(normalized);
-  return normalized;
+// The settings minus the token - what goes into chrome.storage as is.
+function storedPart(settings) {
+  const { token, ...rest } = settings;
+  void token;
+  return rest;
 }
 
-export async function saveSettings(storage, patch) {
+// v2.0.0 and earlier left the token in plain text. Seal it and drop the plain
+// copy. If sealing fails (no IndexedDB), keep working on the plain copy and
+// leave it for the next load to try again, rather than lose the token.
+async function sealLegacyToken(storage, vault, plain) {
+  try {
+    await storage.set({ [TOKEN_KEY]: await vault.seal(plain) });
+    await storage.remove(LEGACY_TOKEN_KEY);
+  } catch (err) {
+    console.warn('[買物→Todoist] API トークンを暗号化できませんでした（次の読み込みで再試行）', err.message);
+  }
+  return { token: plain };
+}
+
+async function readToken(storage, vault, raw) {
+  if (raw[LEGACY_TOKEN_KEY] !== undefined) {
+    // A plain copy wins over a sealed one: only an old version writes it, so it
+    // is the newer of the two (e.g. after going back to v2.0.0 and saving).
+    const plain = collapse(raw[LEGACY_TOKEN_KEY]);
+    if (plain) return sealLegacyToken(storage, vault, plain);
+    await storage.remove(LEGACY_TOKEN_KEY); // an empty leftover from v2.0.0
+  }
+  if (raw[TOKEN_KEY] === undefined) return { token: '' };
+  try {
+    return { token: collapse(await vault.open(raw[TOKEN_KEY])) };
+  } catch {
+    // The key is gone or the copy is damaged: ask for the token again.
+    return { token: '', tokenError: TOKEN_UNREADABLE };
+  }
+}
+
+// `vault` seals and opens the token (secret.js createVault; keystore.js
+// browserVault in Chrome). The settings returned carry the token in the clear -
+// in memory only. A saved token that cannot be opened comes back as '' with
+// tokenError set, so the caller can say why and ask for it again.
+export async function loadSettings(storage, vault) {
+  const raw = (await storage.get([...SETTINGS_KEYS, TOKEN_KEY, LEGACY_TOKEN_KEY])) || {};
+  const { settings, migrated } = migrateSettings(raw);
+  const { token, tokenError } = await readToken(storage, vault, raw);
+  const normalized = normalizeSettings({ ...settings, token });
+  // Write the migration back so the options page and the next load agree.
+  // Nothing saved yet -> DEFAULTS already apply, so leave storage empty.
+  if (migrated && Object.keys(raw).length > 0) await storage.set(storedPart(normalized));
+  return tokenError ? { ...normalized, tokenError } : normalized;
+}
+
+// patch.token is the whole token: text = keep this one (sealed again with a
+// fresh IV), '' = no token (the sealed copy is removed). The settings page sends
+// the saved token back when its field is left empty.
+export async function saveSettings(storage, patch, vault) {
   const next = normalizeSettings(patch);
-  await storage.set(next);
+  // Seal first: if that fails, nothing has been written yet.
+  const sealed = next.token ? await vault.seal(next.token) : null;
+  await storage.set(sealed ? { ...storedPart(next), [TOKEN_KEY]: sealed } : storedPart(next));
+  await storage.remove(sealed ? [LEGACY_TOKEN_KEY] : [LEGACY_TOKEN_KEY, TOKEN_KEY]);
   return next;
 }
 

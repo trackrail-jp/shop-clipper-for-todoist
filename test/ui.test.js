@@ -30,3 +30,20 @@ test('the memo is the last field and the duplicate warning sits right before the
   assert.equal(fields.at(-1), 'memo');
   assert.match(html, /id="duplicate"[^>]*><\/p>\s*<div class="actions">\s*<button id="submit"/);
 });
+
+// v2.1.0 (2026-09-25): the saved token never goes back into the settings page,
+// and the page states the limit of the encryption right next to the claim.
+test('the settings page never shows the saved token and says what the encryption does not do', () => {
+  const js = read('options.js');
+  const writes = [...js.matchAll(/\$\('token'\)\.value\s*=(?!=)\s*([^;]+);/g)].map((m) => m[1].trim());
+  assert.deepEqual(writes, ["''"], 'the field is only ever cleared');
+  assert.match(js, /saveSettings\(chrome\.storage\.local, \{ \.\.\.current, token: '' \}, vault\)/);
+  const html = read('options.html');
+  assert.match(html, /<span id="tokenState">/);
+  assert.match(html, /<button id="clearToken"[^>]*hidden>/);
+  assert.match(html, /AES-GCM で暗号化して保存します。/);
+  assert.match(html, /この PC を操作できる人やマルウェアからは守れません。/);
+  assert.match(html, /API トークンを再発行/);
+  // The popup explains an unreadable token instead of only saying "not set".
+  assert.match(read('popup.js'), /if \(state\.settings\.tokenError\) setStatus\(state\.settings\.tokenError\);/);
+});

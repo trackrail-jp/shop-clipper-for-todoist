@@ -11,14 +11,25 @@
   <section>
     <h2>1. API トークン</h2>
     <p class="muted">
-      Todoist の「設定 → 連携機能 → 開発者」にある API トークンを貼り付けて「接続テスト」を押します。
-      トークンはこの PC の Chrome 内（chrome.storage.local）にだけ保存され、他の端末へは同期されません。
+      Todoist の「設定 → 連携機能 → 開発者」にある API トークンを貼り付けて「接続テスト」を押し、下の「保存」で保存します。
     </p>
     <div class="row">
-      <input id="token" class="grow" type="password" autocomplete="off" spellcheck="false">
+      <input id="token" class="grow" type="password" autocomplete="off" spellcheck="false"
+             placeholder="API トークンを貼り付け">
       <button id="test" type="button">接続テスト</button>
     </div>
+    <div class="row">
+      <p class="muted grow">保存状態: <span id="tokenState">未設定</span></p>
+      <button id="clearToken" type="button" class="secondary" hidden>トークンを削除</button>
+    </div>
     <p id="testStatus" class="status" hidden></p>
+    <!-- v2.1.0 (2026-09-25): the claim and its limit always stay together, and
+         say what README「データの扱い」and the privacy policy say. -->
+    <p class="muted small">
+      トークンはこの PC の Chrome の中（chrome.storage.local）に、AES-GCM で暗号化して保存します。他の端末へは同期されず、拡張を削除すると消えます。
+      暗号の鍵も同じ Chrome の中にあるため、この PC を操作できる人やマルウェアからは守れません。共用の Chrome では使わないでください。
+      漏れたおそれがあるときは、Todoist の同じ画面で API トークンを再発行し、新しいトークンを貼り直してください。
+    </p>
   </section>
 
   <section>
