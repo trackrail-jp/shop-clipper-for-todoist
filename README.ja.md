@@ -75,6 +75,8 @@ Todoist 公式拡張の右クリック追加は「ページタイトル＋長い
 - 登録先の一覧と重複の確認のために、Todoist からプロジェクト・セクションの一覧と、同じ商品コードを含むタスクを読み込みます（表示に使うだけで保存しません）
 - 送信先は **Todoist の API（`https://api.todoist.com`）だけ**で、HTTPS で送ります。開発者のサーバーや第三者には送りません。アクセス解析・広告は使いません
 - API トークンと設定は、その PC の Chrome の中（`chrome.storage.local`）にだけ保存され、他の端末へは同期されません。拡張を削除すると消えます
+- API トークンは **AES-GCM で暗号化して**保存します（2.1.0 から）。ただし、暗号の鍵も同じ Chrome の中（拡張の IndexedDB）にあるため、**この PC を操作できる人やマルウェアからは守れません**。守れるのは、Chrome の保存ファイルやそのコピー・バックアップに、トークンが読める形で残らないことまでです。共用の Chrome では使わず、漏れたおそれがあるときは Todoist で API トークンを再発行して貼り直してください
+- 設定画面は、保存済みのトークンを表示しません（「保存済み」とだけ出します）
 - URL からは `?` 以降の検索条件や追跡用のパラメータを取り除いて登録します。アフィリエイトのタグなどは付けません
 - プライバシーポリシー: https://trackrail.jp/privacy-shop-clipper-for-todoist/
 
@@ -84,7 +86,7 @@ Todoist 公式拡張の右クリック追加は「ページタイトル＋長い
 | --- | --- |
 | `contextMenus` | 対応サイトのページの右クリックにメニューを出す |
 | `activeTab` / `scripting` | 利用者が操作したタブから、商品名・価格・URL を読み取る |
-| `storage` | API トークンと設定をこの Chrome の中に保存する |
+| `storage` | API トークン（暗号化したもの）と設定をこの Chrome の中に保存する |
 | `notifications` | 「すぐ追加」の結果（追加した・既にある）を知らせる |
 | `https://api.todoist.com/*` | タスクを作る・プロジェクトとセクションの一覧を読む |
 | `amazon.co.jp` / `yodobashi.com` | 対応サイトのページで商品情報を読む |
@@ -120,6 +122,8 @@ extension/            … Chrome に読み込むのはここだけ
     todoist.js        … Todoist API v1 クライアント
     extract.js        … ページから情報を読む関数（executeScript で注入）
     core.js           … 設定・下書き・重複確認・すぐ追加
+    secret.js         … API トークンの暗号化・復号（AES-GCM）
+    keystore.js       … 暗号の鍵を拡張の IndexedDB に置く
     background.js     … 右クリックメニュー・ショートカット（サービスワーカー）
     popup.html / .js  … 登録先を選ぶ画面
     options.html / .js… 設定画面
@@ -142,6 +146,8 @@ test/                 … Node 組み込みテストランナー用
 ### 変えるときに気をつけること
 
 - **設定の既定値を変えるときは**、`lib.js` の `SETTINGS_VERSION` を上げ、`LEGACY_DEFAULTS` に旧い既定値を書く。保存済みの値は既定値より強いので、書かないと「既定を変えても効かない」ことになる
+- **API トークンを平文で保存しない**。保存と読み込みは `core.js` の `saveSettings` / `loadSettings` だけを通す（`secret.js` で暗号化し、鍵は `keystore.js` が IndexedDB に置く）。`chrome.storage` のキーは `tokenSealed`。`token` は 2.0.0 以前の平文で、読み込み時に暗号化して消す
+- **設定画面にトークンを戻さない**（`test/ui.test.js` が検査）。暗号化について書くときは、効き目の限界（鍵も同じ PC の中）を必ず並べて書く
 - **ショートカットを増やす・名前を変えるときは**、`manifest.json` の `commands` と `background.js` の `COMMAND_*` を揃える（`test/manifest.test.js` が検査する）。Chrome の予約コマンド `_execute_action` は使わない（`chrome://extensions/shortcuts` に何のキーか分からない名前で出る）
 - **説明欄の書式は**、ブロックの間の空行を落とさない・`- ` の箇条書きにしない（Todoist の表示で次の見出しが前のブロックに吸い込まれる）
 - `contextMenus.create` / `update` は必ずコールバックを渡して `runtime.lastError` を読む（読まないと「Unchecked runtime.lastError」が出る）

@@ -84,6 +84,8 @@ Shortcuts can be changed at `chrome://extensions/shortcuts`. Chrome clears an as
 - It reads your Todoist projects and sections, and searches for tasks containing the same product code, to fill the form and to warn about duplicates. Neither is stored.
 - **It talks to `https://api.todoist.com` and nothing else**, over HTTPS. Nothing is sent to the author or to any third party. No analytics, no ads.
 - The token and the settings live in that Chrome's `chrome.storage.local` only. They are not synced to other devices, and they are deleted with the extension.
+- Since 2.1.0 the token is **stored encrypted with AES-GCM**. The key is kept in the same Chrome (the extension's IndexedDB), so this **does not protect the token from anyone who can use this PC, or from malware running on it**. What it does is keep the token from sitting in Chrome's storage files, and in copies or backups of them, as readable text. Do not use the extension in a shared Chrome profile, and if the token may have leaked, issue a new one in Todoist and paste it again.
+- The settings page never shows the saved token; it only says that one is saved.
 - Query strings and tracking parameters are stripped from the URL before it is saved. No affiliate tags are added.
 - Privacy policy: https://trackrail.jp/privacy-shop-clipper-for-todoist/
 
@@ -93,7 +95,7 @@ Shortcuts can be changed at `chrome://extensions/shortcuts`. Chrome clears an as
 |---|---|
 | `contextMenus` | Show the right-click menu on supported pages |
 | `activeTab` / `scripting` | Read the product name, price and URL from the tab you acted on |
-| `storage` | Keep the API token and the settings in this Chrome |
+| `storage` | Keep the API token (encrypted) and the settings in this Chrome |
 | `notifications` | Report the result of "add now" (added / already there) |
 | `https://api.todoist.com/*` | Create tasks, read projects and sections |
 | `amazon.co.jp` / `yodobashi.com` | Read product details on supported pages |

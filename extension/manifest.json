@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ショップクリップ for Todoist",
   "short_name": "ショップクリップ",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Amazon.co.jp・ヨドバシ.com の商品ページを、短い件名と商品リンクで Todoist に追加します。登録先はその場で選べます。",
   "minimum_chrome_version": "120",
   "permissions": ["contextMenus", "storage", "scripting", "activeTab", "notifications"],
