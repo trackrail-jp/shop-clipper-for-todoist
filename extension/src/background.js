@@ -44,7 +44,9 @@ export function vaultFor(deps = {}) {
 // token and the settings to the extension's own pages and this worker.
 // storage.local takes the call from Chrome 140 on (a third-party report;
 // minimum_chrome_version is 120), so a refusal on an older Chrome is expected
-// and only logged. Never rejects.
+// and only logged. Never rejects. Measured 2026-09-25: the call succeeds on
+// Chrome 154, and on Chromium 143 a script injected into a shop page is refused
+// ("Access to storage is not allowed from this context.").
 export async function restrictStorage(api) {
   try {
     await api.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
