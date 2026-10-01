@@ -2,6 +2,8 @@
 //   npm run package  ->  dist/<package name>-<manifest version>.zip
 // * Only the contents of extension/ go in, so manifest.json sits at the zip root
 //   (tests, README and docs stay out).
+// * manifest.json goes in without "key" (see storeManifest); every other file goes
+//   in byte for byte.
 // * Entry names always use "/". Windows PowerShell 5.1 Compress-Archive can write
 //   "\" instead, which is why this script exists rather than a one-liner.
 // * Entries are sorted and carry a fixed timestamp, so the same source always
@@ -89,13 +91,27 @@ export function buildZip(entries) {
   return Buffer.concat([...parts, ...central, end]);
 }
 
+// The "key" in manifest.json only pins the ID of the unpacked development build.
+// The store signs the item with its own key and refuses a manifest that carries
+// one, so the zip gets the manifest without it (re-serialised with 2-space indent).
+// A manifest without "key" comes back untouched.
+export function storeManifest(data) {
+  const manifest = JSON.parse(data.toString('utf8'));
+  if (!('key' in manifest)) return data;
+  delete manifest.key;
+  return Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+}
+
 // Zip extension/ into outDir. Returns what was written, for the console summary.
 export function packageExtension({ root = ROOT, outDir = join(root, 'dist') } = {}) {
   const extDir = join(root, 'extension');
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const manifest = JSON.parse(readFileSync(join(extDir, 'manifest.json'), 'utf8'));
   const names = listFiles(extDir);
-  const zip = buildZip(names.map((name) => ({ name, data: readFileSync(join(extDir, ...name.split('/'))) })));
+  const zip = buildZip(names.map((name) => {
+    const data = readFileSync(join(extDir, ...name.split('/')));
+    return { name, data: name === 'manifest.json' ? storeManifest(data) : data };
+  }));
   mkdirSync(outDir, { recursive: true });
   const file = join(outDir, `${pkg.name}-${manifest.version}.zip`);
   writeFileSync(file, zip);

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, inflateRawSync } from 'node:zlib';
-import { DOS_DATE, buildZip, listFiles, packageExtension } from '../scripts/package.js';
+import { DOS_DATE, buildZip, listFiles, packageExtension, storeManifest } from '../scripts/package.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EXT = join(ROOT, 'extension');
@@ -68,7 +68,16 @@ test('npm run package zips exactly the extension folder, manifest at the root', 
       assert.ok(!/(^|\/)(README|CHANGELOG|LICENSE|package\.json)/.test(e.name), `${e.name} must not be shipped`);
       assert.equal(e.flags & 0x0800, 0x0800, 'names are flagged as UTF-8');
       assert.equal(e.date, DOS_DATE);
-      assert.deepEqual(e.data, readFileSync(join(EXT, ...e.name.split('/'))), `${e.name} content`);
+      const source = readFileSync(join(EXT, ...e.name.split('/')));
+      if (e.name === 'manifest.json') {
+        const { key, ...rest } = JSON.parse(source.toString('utf8'));
+        const shipped = JSON.parse(e.data.toString('utf8'));
+        assert.ok(key, 'the source manifest carries the key that pins the development ID');
+        assert.ok(!('key' in shipped), 'the store refuses a manifest with "key"');
+        assert.deepEqual(shipped, rest, 'everything else in manifest.json ships as is');
+      } else {
+        assert.deepEqual(e.data, source, `${e.name} content`);
+      }
     }
   } finally {
     rmSync(out, { recursive: true, force: true });
@@ -98,6 +107,13 @@ test('buildZip stores entries that deflate would only make bigger', () => {
   assert.deepEqual(entries.map((e) => [e.name, e.method]), [['a.txt', 0], ['dir/b.txt', 8]]);
   assert.deepEqual(entries[0].data, tiny);
   assert.deepEqual(entries[1].data, text);
+});
+
+test('storeManifest drops only "key", and leaves a manifest without one byte for byte', () => {
+  const withKey = Buffer.from('{\n  "name": "x",\n  "key": "QUJD",\n  "version": "1.0.0"\n}\n');
+  assert.equal(storeManifest(withKey).toString('utf8'), '{\n  "name": "x",\n  "version": "1.0.0"\n}\n');
+  const withoutKey = Buffer.from('{ "name": "x", "version": "1.0.0" }');
+  assert.equal(storeManifest(withoutKey), withoutKey);
 });
 
 test('buildZip refuses a backslash in an entry name', () => {

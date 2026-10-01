@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash, createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as bg from '../extension/src/background.js';
@@ -60,4 +61,27 @@ test('host_permissions covers every site in the registry', () => {
 
 test('manifest and package versions stay in step', () => {
   assert.equal(manifest.version, pkg.version);
+});
+
+// The unpacked development build is pinned to one extension ID by the public key
+// in manifest.json (2026-10-01). Without it Chrome derives the ID from the folder
+// path, and a new ID starts empty: no token, no settings, no shortcuts. Changing
+// or dropping the key has the same effect, so the ID is checked here. The store
+// zip leaves the key out (scripts/package.js); the store item keeps its own ID.
+const DEVELOPMENT_ID = 'npmkcblbnhehphpglmnclnlfipkfdini';
+
+// Chromium crx_file::id_util: SHA-256 of the DER public key, first 16 bytes,
+// each hex digit 0-f written as a letter a-p.
+function extensionId(der) {
+  const hex = createHash('sha256').update(der).digest('hex').slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+}
+
+test('manifest pins the development extension ID with an RSA public key', () => {
+  assert.equal(typeof manifest.key, 'string');
+  const der = Buffer.from(manifest.key, 'base64');
+  assert.equal(der.toString('base64'), manifest.key, 'key must be one line of plain base64');
+  const publicKey = createPublicKey({ key: der, format: 'der', type: 'spki' });
+  assert.equal(publicKey.asymmetricKeyType, 'rsa');
+  assert.equal(extensionId(der), DEVELOPMENT_ID);
 });

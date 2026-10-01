@@ -104,6 +104,7 @@ npm test
 - `node --test` で `test/*.test.js` を実行し、`extension/src` と `scripts` の**分岐・行・関数カバレッジが 90% 未満なら失敗**します
 - `popup.js` / `options.js` は画面の配線なのでカバレッジの対象外です（`test/ui.test.js` がテキストとして一部を検査）。画面の動きは実際の Chrome で確認してください
 - `test/manifest.test.js` は、手で書く `manifest.json` と実装の食い違い（ショートカット名・対応サイトの権限・版）を検査します
+- `manifest.json` の `key` は、パッケージ化されていない開発版の拡張 ID を固定する公開鍵です（2.1.1 から）。これが無いと ID はフォルダの場所で決まり、ID が変わるとトークン・設定・ショートカットが引き継がれません。`key` を消したり変えたりしても同じことが起きるので、`test/manifest.test.js` が ID を検査します
 - `test/encoding.test.js` は、テキストファイルが UTF-8・LF・BOM なしであることを検査します
 - GitHub Actions で push のたびに Node 22 / 24 のテストが走ります
 
@@ -157,6 +158,7 @@ test/                 … Node 組み込みテストランナー用
 1. `manifest.json` と `package.json` の `version` を揃えて上げる（`test/manifest.test.js` が一致を検査）。変更点は [CHANGELOG.md](CHANGELOG.md) に書く
 2. `npm test` のあと `npm run package` で `dist/shop-clipper-for-todoist-<version>.zip` を作り、その zip をストアへ上げる
    - 中身は `extension` フォルダの中身だけ（`manifest.json` が zip の直下）。テスト・README・docs は入らない
+   - `manifest.json` は `key` を外して入れる（ストアは `key` 入りの manifest を受け付けない。ストアの版の ID はストアが決める）。ほかのファイルはそのまま入る
    - zip の中の区切りは必ず `/`。Windows PowerShell 5.1 の `Compress-Archive` は `\` で書くことがあるので使わない
    - ファイルの並びと日時を固定しているので、同じソースからは同じ zip ができる（依存パッケージなし・`node:zlib` だけ）
 
