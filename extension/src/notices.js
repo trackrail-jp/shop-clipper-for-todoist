@@ -8,8 +8,8 @@
 
 // { id, text, linkText, url }. url: https only, with no query string and no
 // fragment - no tracking parameters, no affiliate codes (test/notices.test.js).
-// The OFUSE notice is added once the TrackRail page exists (its URL is not
-// known yet; no placeholder ships).
+// ⛔ No donation link here (Go decided 2026-10-14): ShopClip stays a non-trader
+// on the store, so donations are asked for only in the README (GitHub Sponsors).
 export const NOTICES = Object.freeze([
   Object.freeze({
     id: 'android',

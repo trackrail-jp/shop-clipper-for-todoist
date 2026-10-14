@@ -53,6 +53,9 @@ test('the shipped notices are plain text with a clean https link', () => {
     assert.doesNotMatch(n.url, /[?#]/, n.id);
     // Never a shop the extension reads, never an affiliate network.
     assert.doesNotMatch(url.hostname, /amazon|amzn|rakuten|yodobashi|a8\.net|valuecommerce|moshimo/i, n.id);
+    // Never a donation page: the store account stays a non-trader, so donations
+    // are asked for only in the README (Go decided 2026-10-14).
+    assert.doesNotMatch(n.url, /ofuse|ko-fi|buymeacoffee|patreon|fanbox|paypal|\/sponsors\b/i, n.id);
   }
 });
 
