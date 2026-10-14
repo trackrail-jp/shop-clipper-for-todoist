@@ -74,6 +74,9 @@ async function save() {
     siteLabels: $('siteLabels').checked,
     priority: $('priority').value,
     titleLimit: $('titleLimit').value,
+    // ⛔ Every setting goes in the patch: a missing one falls back to its
+    // default, so an "off" left out here would turn back on (v2.2.0).
+    showNotices: $('showNotices').checked,
     targetLabel: project
       ? targetLabelOf(project.dataset.name, section && section.value ? section.dataset.name : '')
       : current.targetLabel,
@@ -107,6 +110,7 @@ async function main() {
   $('siteLabels').checked = current.siteLabels;
   $('priority').value = String(current.priority);
   $('titleLimit').value = String(current.titleLimit);
+  $('showNotices').checked = current.showNotices;
   $('test').addEventListener('click', connect);
   $('save').addEventListener('click', save);
   $('clearToken').addEventListener('click', clearToken);

@@ -19,7 +19,7 @@ Todoist's own extension puts "page title + full URL" in the task name. On an Ama
 | Action | What happens |
 |---|---|
 | Right click → 「Todoistへすぐ追加」 / **Alt+Shift+T** | Adds the product to your default destination in one step. If a task for the same product already exists, it says so instead of adding a duplicate. |
-| Right click → 「Todoistへ追加（登録先を選ぶ）…」 / **Alt+Shift+Y** | Opens a small window — task name, price, project, section, priority, labels, memo — and adds it when you confirm. On success it closes itself after three seconds (paused while the pointer is over 「Todoist で開く」). |
+| Right click → 「Todoistへ追加（登録先を選ぶ）…」 / **Alt+Shift+Y** | Opens a small window — task name, price, project, section, priority, labels, memo — and adds it when you confirm. On success it closes itself after three seconds (paused while the pointer is over 「Todoist で開く」 or the notice), and shows one notice from TrackRail, which you can turn off in the settings. |
 | The toolbar icon | The same window. It also works on pages no shop adapter claims, saving them as "page title + link". |
 
 The context menu appears only on supported pages. The keyboard shortcuts work while Chrome has focus.
@@ -82,7 +82,8 @@ Shortcuts can be changed at `chrome://extensions/shortcuts`. Chrome clears an as
 
 - It handles only the product name, price, URL and product code of **the page you acted on** (or that page's title and URL), the memo you type, your Todoist API token, and your settings.
 - It reads your Todoist projects and sections, and searches for tasks containing the same product code, to fill the form and to warn about duplicates. Neither is stored.
-- **It talks to `https://api.todoist.com` and nothing else**, over HTTPS. Nothing is sent to the author or to any third party. No analytics, no ads.
+- **It talks to `https://api.todoist.com` and nothing else**, over HTTPS. Nothing is sent to the author or to any third party. No analytics, no third-party ads.
+- Since 2.2.0, the window shows one notice from the author (TrackRail) after a task is added, such as a pointer to the Android app. The wording ships inside the extension and is never fetched, and it is never chosen from the page or product you are on. Turn it off under 「4. お知らせ」 in the settings. It never appears in the "add now" notifications.
 - The token and the settings live in that Chrome's `chrome.storage.local` only. They are not synced to other devices, and they are deleted with the extension.
 - Since 2.1.0 the token is **stored encrypted with AES-GCM**. The key is kept in the same Chrome (the extension's IndexedDB), so this **does not protect the token from anyone who can use this PC, or from malware running on it**. What it does is keep the token from sitting in Chrome's storage files, and in copies or backups of them, as readable text. Do not use the extension in a shared Chrome profile, and if the token may have leaked, issue a new one in Todoist and paste it again.
 - The settings page never shows the saved token; it only says that one is saved.

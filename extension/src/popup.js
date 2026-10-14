@@ -15,6 +15,7 @@ import { browserVault } from './keystore.js';
 import { createClient } from './todoist.js';
 import { extractProductInfo } from './extract.js';
 import { extractSpecTable } from './sites/index.js';
+import { NOTICES, pickNotice } from './notices.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { settings: null, draft: null, client: null };
@@ -35,11 +36,11 @@ function setStatus(message, kind = 'error') {
   el.hidden = !message;
 }
 
-// 残り秒数を「閉じる」ボタンに出す。「Todoist で開く」にマウスが載っている間は
-// カウントダウンを止める（押そうとした瞬間に窓が消える事故を防ぐ）。
-function startAutoClose(seconds = AUTO_CLOSE_SECONDS) {
+// 残り秒数を「閉じる」ボタンに出す。「Todoist で開く」とお知らせの枠（v2.2.0）に
+// マウスが載っている間はカウントダウンを止める（押そうとした瞬間に窓が消える事故を防ぐ）。
+// ⛔ 3 秒は延ばさない。お知らせを読ませるために窓を引き留めない。
+function startAutoClose(seconds = AUTO_CLOSE_SECONDS, holds = [$('taskLink'), $('notice')]) {
   const button = $('closeDone');
-  const link = $('taskLink');
   const base = button.textContent;
   let left = seconds;
   let paused = false;
@@ -57,15 +58,28 @@ function startAutoClose(seconds = AUTO_CLOSE_SECONDS) {
     clearInterval(timer);
     window.close();
   }, 1000);
-  link.addEventListener('mouseenter', () => {
-    paused = true;
-    button.textContent = base;
-  });
-  link.addEventListener('mouseleave', () => {
-    paused = false;
-    render();
-  });
+  for (const el of holds) {
+    el.addEventListener('mouseenter', () => {
+      paused = true;
+      button.textContent = base;
+    });
+    el.addEventListener('mouseleave', () => {
+      paused = false;
+      render();
+    });
+  }
   return timer;
+}
+
+// v2.2.0: one bundled notice under 「Todoist で開く」, unless it is turned off in
+// the settings. Only the date picks it (notices.js), never the page or the product.
+function showNotice() {
+  const notice = state.settings.showNotices ? pickNotice(NOTICES, new Date()) : null;
+  if (!notice) return;
+  $('noticeText').textContent = notice.text;
+  $('noticeLink').textContent = notice.linkText;
+  $('noticeLink').href = notice.url;
+  show('notice');
 }
 
 async function targetTabId() {
@@ -115,6 +129,7 @@ async function submit(event) {
     });
     const task = await state.client.createTask(payload);
     $('taskLink').href = taskWebUrl(task.id);
+    showNotice();
     show('form', false);
     show('done');
     startAutoClose();
@@ -130,6 +145,10 @@ async function main() {
     chrome.runtime.openOptionsPage();
   });
   $('openOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
+  $('noticeOff').addEventListener('click', (e) => {
+    e.preventDefault();
+    chrome.runtime.openOptionsPage();
+  });
   $('close').addEventListener('click', () => window.close());
   $('closeDone').addEventListener('click', () => window.close());
 

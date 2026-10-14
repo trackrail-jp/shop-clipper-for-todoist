@@ -18,7 +18,8 @@ export const MEMO_LIMIT = 1000;
 export const DEFAULT_TARGET_LABEL = 'インボックス';
 // Bump whenever a default below changes, and record the outgoing value in
 // LEGACY_DEFAULTS so already-saved settings follow it (core.migrateSettings).
-export const SETTINGS_VERSION = 5;
+// Bump it too when a setting is added, and list the version with no defaults.
+export const SETTINGS_VERSION = 6;
 
 export const DEFAULTS = Object.freeze({
   // Held in the clear in memory only. chrome.storage keeps it sealed under
@@ -38,6 +39,10 @@ export const DEFAULTS = Object.freeze({
   priority: 1, // API scale: 1 = p4 (lowest) .. 4 = p1
   titleLimit: 60, // roughly what Amazon's search results show before cutting
   targetLabel: DEFAULT_TARGET_LABEL,
+  // Show one 「TrackRail からのお知らせ」 on the done screen (notices.js, v6).
+  // On by default, for updated installs too (Go decided 2026-10-14); the
+  // settings page turns it off.
+  showNotices: true,
   settingsVersion: SETTINGS_VERSION,
 });
 
@@ -59,6 +64,9 @@ export const LEGACY_DEFAULTS = Object.freeze({
   // v5 changed no default: it moved the token from plain text to a sealed copy
   // (core.loadSettings does the move, whatever version the settings carry).
   4: Object.freeze({}),
+  // v6 added showNotices and changed no default. A v5 install has no saved
+  // showNotices, so it gets the default (on).
+  5: Object.freeze({}),
 });
 
 export function collapse(text) {

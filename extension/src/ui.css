@@ -74,5 +74,12 @@ button:disabled { opacity: 0.5; cursor: default; }
 .status.warn { color: var(--warn); border-color: var(--warn); }
 .status.error { color: var(--error); border-color: var(--error); }
 .status.muted { color: var(--muted); }
+/* v2.2.0: 「TrackRail からのお知らせ」 on the done screen. The heading is never
+   smaller than the text under it: it is what says who the notice is from. */
+.notice { margin: 10px 0; padding: 8px 10px; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.notice p { margin: 0 0 4px; }
+.notice .notice-head { font-weight: 600; }
+.notice .notice-foot { margin: 0; text-align: right; }
+.notice .notice-foot a { color: var(--muted); }
 footer { margin-top: 12px; text-align: right; }
 a { color: var(--accent); }

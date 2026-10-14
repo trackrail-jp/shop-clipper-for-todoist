@@ -44,6 +44,9 @@ export function normalizeSettings(raw = {}) {
     priority: clampInt(raw.priority, 1, 4, DEFAULTS.priority),
     titleLimit: clampInt(raw.titleLimit, 10, 200, DEFAULTS.titleLimit),
     targetLabel: collapse(raw.targetLabel) || DEFAULTS.targetLabel,
+    // Only a missing value falls back to the default (on); anything but a real
+    // true is a choice to turn it off.
+    showNotices: raw.showNotices === undefined ? DEFAULTS.showNotices : raw.showNotices === true,
     settingsVersion: clampInt(raw.settingsVersion, 1, SETTINGS_VERSION, SETTINGS_VERSION),
   };
 }

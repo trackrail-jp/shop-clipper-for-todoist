@@ -51,6 +51,7 @@ test('normalizeSettings fills defaults and clamps values', () => {
     priority: 1,
     titleLimit: 60,
     targetLabel: DEFAULTS.targetLabel,
+    showNotices: true,
     settingsVersion: SETTINGS_VERSION,
   });
   const s = normalizeSettings({
@@ -63,8 +64,10 @@ test('normalizeSettings fills defaults and clamps values', () => {
     titleLimit: '3',
     targetLabel: 'Inbox',
   });
-  assert.deepEqual(s, { token: 'tok', projectId: 'P', sectionId: '', labels: ['a', 'b'], siteLabels: true, priority: 4, titleLimit: 10, targetLabel: 'Inbox', settingsVersion: SETTINGS_VERSION });
+  assert.deepEqual(s, { token: 'tok', projectId: 'P', sectionId: '', labels: ['a', 'b'], siteLabels: true, priority: 4, titleLimit: 10, targetLabel: 'Inbox', showNotices: true, settingsVersion: SETTINGS_VERSION });
   assert.equal(normalizeSettings({ siteLabels: 'yes' }).siteLabels, false); // only a real true turns it on
+  assert.equal(normalizeSettings({ showNotices: false }).showNotices, false);
+  assert.equal(normalizeSettings({ showNotices: 'yes' }).showNotices, false); // only a missing value falls back to on
   assert.equal(normalizeSettings({ titleLimit: 999 }).titleLimit, 200);
   assert.deepEqual(normalizeSettings({ labels: '' }).labels, []);
 });
@@ -108,17 +111,17 @@ test('v2.1.0 seals a v2.0.0 plain token on the first load and removes the plain 
 test('a plain token beats a stale sealed one, and an empty plain leftover is dropped', async () => {
   // Going back to v2.0.0 and saving writes a new plain token next to the old
   // sealed one; the plain one is the newer.
-  const storage = fakeStorage({ [TOKEN_KEY]: await VAULT.seal('old'), token: 'new', settingsVersion: 5 });
+  const storage = fakeStorage({ [TOKEN_KEY]: await VAULT.seal('old'), token: 'new', settingsVersion: SETTINGS_VERSION });
   assert.equal((await loadSettings(storage, VAULT)).token, 'new');
   assert.equal(await VAULT.open(storage.data[TOKEN_KEY]), 'new');
   assert.ok(!(LEGACY_TOKEN_KEY in storage.data));
   // v2.0.0 saved token: '' when the field was empty.
-  const leftover = fakeStorage({ [TOKEN_KEY]: await VAULT.seal('kept'), token: '', settingsVersion: 5 });
+  const leftover = fakeStorage({ [TOKEN_KEY]: await VAULT.seal('kept'), token: '', settingsVersion: SETTINGS_VERSION });
   assert.equal((await loadSettings(leftover, VAULT)).token, 'kept');
   assert.ok(!(LEGACY_TOKEN_KEY in leftover.data));
-  const nothing = fakeStorage({ token: '', settingsVersion: 5 });
+  const nothing = fakeStorage({ token: '', settingsVersion: SETTINGS_VERSION });
   assert.equal((await loadSettings(nothing, VAULT)).token, '');
-  assert.deepEqual(nothing.data, { settingsVersion: 5 });
+  assert.deepEqual(nothing.data, { settingsVersion: SETTINGS_VERSION });
 });
 
 test('if sealing fails, the plain token keeps working and stays for the next try', async (t) => {
@@ -128,7 +131,7 @@ test('if sealing fails, the plain token keeps working and stays for the next try
       throw new Error('IndexedDB を使えません。');
     },
   };
-  const storage = fakeStorage({ token: 'abc', settingsVersion: 5 });
+  const storage = fakeStorage({ token: 'abc', settingsVersion: SETTINGS_VERSION });
   assert.equal((await loadSettings(storage, noIndexedDb)).token, 'abc');
   assert.equal(storage.data.token, 'abc');
   assert.equal(storage.data[TOKEN_KEY], undefined);
@@ -140,7 +143,7 @@ test('a sealed token that cannot be opened asks for the token again', async () =
   const otherVault = createVault(memoryKeyStore());
   const sealed = await otherVault.seal('abc');
   for (const stored of [sealed, { v: 1, iv: 'AAAA', data: 'AAAA' }, 'garbage']) {
-    const storage = fakeStorage({ [TOKEN_KEY]: stored, projectId: 'P', settingsVersion: 5 });
+    const storage = fakeStorage({ [TOKEN_KEY]: stored, projectId: 'P', settingsVersion: SETTINGS_VERSION });
     // eslint-disable-next-line no-await-in-loop
     const loaded = await loadSettings(storage, VAULT);
     assert.equal(loaded.token, '');
@@ -244,6 +247,27 @@ test('pre-v4 installs keep the site label and their destination; new installs st
   assert.deepEqual(fresh.data, {});
   // Already on v4: left alone.
   assert.equal(migrateSettings({ settingsVersion: SETTINGS_VERSION }).migrated, false);
+});
+
+test('v5 installs get the notice on, and a notice turned off stays off (v6)', async () => {
+  // v6 added showNotices, on for updated installs too (Go decided 2026-10-14),
+  // and changed no default: a v2.1.x install keeps everything it saved.
+  const v5 = fakeStorage({ token: 'abc', projectId: 'P', titleLimit: 45, settingsVersion: 5 });
+  const loaded = await loadSettings(v5, VAULT);
+  assert.equal(loaded.showNotices, true);
+  assert.equal(loaded.projectId, 'P');
+  assert.equal(loaded.titleLimit, 45);
+  assert.equal(v5.data.showNotices, true);
+  assert.equal(v5.data.settingsVersion, SETTINGS_VERSION);
+  // Turned off on the settings page: off after saving and after the next load.
+  await saveSettings(v5, { ...loaded, showNotices: false }, VAULT);
+  assert.equal(v5.data.showNotices, false);
+  assert.equal((await loadSettings(v5, VAULT)).showNotices, false);
+  // An off saved under v5 (going back and forth between versions) is kept.
+  assert.deepEqual(migrateSettings({ settingsVersion: 5, showNotices: false }).settings, {
+    settingsVersion: SETTINGS_VERSION,
+    showNotices: false,
+  });
 });
 
 test('loadSettings rewrites the stale v1 titleLimit once (2026-09-12 regression)', async () => {

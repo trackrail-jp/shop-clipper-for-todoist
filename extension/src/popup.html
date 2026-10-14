@@ -61,6 +61,15 @@
   <section id="done" hidden>
     <p class="status ok">追加しました</p>
     <p><a id="taskLink" href="#" target="_blank" rel="noopener">Todoist で開く</a></p>
+    <!-- v2.2.0 (2026-10-14): the only place a notice ever shows. The heading says
+         who it is from, at least as large as the text; 「お知らせを消す」 opens the
+         setting that turns it off. popup.js fills it from notices.js. -->
+    <aside id="notice" class="notice" hidden>
+      <p class="notice-head">TrackRail からのお知らせ</p>
+      <p><span id="noticeText"></span>
+        <a id="noticeLink" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+      <p class="notice-foot"><a id="noticeOff" href="#">お知らせを消す</a></p>
+    </aside>
     <button id="closeDone" type="button">閉じる</button>
   </section>
 

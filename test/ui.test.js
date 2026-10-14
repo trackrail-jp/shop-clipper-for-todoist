@@ -47,3 +47,37 @@ test('the settings page never shows the saved token and says what the encryption
   // The popup explains an unreadable token instead of only saying "not set".
   assert.match(read('popup.js'), /if \(state\.settings\.tokenError\) setStatus\(state\.settings\.tokenError\);/);
 });
+
+// v2.2.0 (2026-10-14): one 「TrackRail からのお知らせ」 on the done screen, between
+// 「Todoist で開く」 and 「閉じる」. It says who it is from, opens in a new tab
+// without passing the extension as referrer, and holds the countdown like the
+// task link does.
+test('the notice sits in the done screen, says who it is from, and holds the countdown', () => {
+  const html = read('popup.html');
+  assert.match(
+    html,
+    /<section id="done" hidden>[\s\S]*id="taskLink"[\s\S]*<aside id="notice" class="notice" hidden>[\s\S]*<\/aside>\s*<button id="closeDone"[\s\S]*<\/section>/,
+  );
+  assert.match(html, /<p class="notice-head">TrackRail からのお知らせ<\/p>/);
+  assert.match(html, /<a id="noticeLink" href="#" target="_blank" rel="noopener noreferrer"><\/a>/);
+  assert.match(html, /<a id="noticeOff" href="#">お知らせを消す<\/a>/);
+  const js = read('popup.js');
+  assert.match(js, /holds = \[\$\('taskLink'\), \$\('notice'\)\]/);
+  // Off in the settings: no slot. Shown only after a successful add.
+  assert.match(js, /state\.settings\.showNotices \? pickNotice\(NOTICES, new Date\(\)\) : null/);
+  assert.match(js, /showNotice\(\);\s*\r?\n\s*show\('form', false\);\s*\r?\n\s*show\('done'\);/);
+  assert.equal([...js.matchAll(/(?<!function )showNotice\(/g)].length, 1, 'one call site only');
+  assert.doesNotMatch(js, /innerHTML/, 'text only');
+});
+
+// v2.2.0: normalizeSettings fills a key missing from the patch with its default
+// (on), so a save() without showNotices would turn the notice back on for
+// someone who had turned it off.
+test('the settings page turns the notice off, and saving other settings keeps it off', () => {
+  const html = read('options.html');
+  assert.match(html, /<input id="showNotices" type="checkbox">/);
+  assert.match(html, /外部から読み込みません。表示しているページによって内容が変わることはありません。/);
+  const js = read('options.js');
+  assert.match(js, /showNotices: \$\('showNotices'\)\.checked,/);
+  assert.match(js, /\$\('showNotices'\)\.checked = current\.showNotices;/);
+});

@@ -1,6 +1,6 @@
 {
   "name": "shop-clipper-for-todoist",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "description": "Chrome extension: add product pages from Japanese shopping sites (Amazon.co.jp, Yodobashi.com) to Todoist with a short title and a clean product link.",
   "license": "MIT",
