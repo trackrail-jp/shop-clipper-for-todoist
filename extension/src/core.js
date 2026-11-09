@@ -10,6 +10,7 @@ import {
   buildDescription,
   buildTaskPayload,
   cleanPageTitle,
+  cleanPageUrl,
   cleanPrice,
   clampInt,
   collapse,
@@ -17,7 +18,6 @@ import {
   resolveCode,
   shorten,
   stripPromo,
-  stripQuery,
   todayIso,
 } from './lib.js';
 import { siteForUrl } from './sites/index.js';
@@ -151,7 +151,8 @@ export function labelsFor(site, settings = DEFAULTS) {
 
 // Page facts (from extract.js) -> the draft shown in the popup / used by quick add.
 // `site` is null on a page no adapter claims; then there is no code, and the
-// task falls back to "ページ名 + そのままの URL".
+// task falls back to "ページ名 + URL" (cleanPageUrl: tracking parameters and the
+// fragment removed, the rest of the query kept).
 export function draftFromPage(page = {}, settings = DEFAULTS, now = new Date()) {
   const pageUrl = collapse(page.url);
   const site = siteForUrl(pageUrl);
@@ -163,7 +164,7 @@ export function draftFromPage(page = {}, settings = DEFAULTS, now = new Date()) 
     fullTitle,
     name: shorten(stripPromo(fullTitle), settings.titleLimit || DEFAULTS.titleLimit),
     price: code ? cleanPrice(page.price) : null,
-    url: code ? site.canonicalUrl(code) : stripQuery(pageUrl),
+    url: code ? site.canonicalUrl(code) : cleanPageUrl(pageUrl),
     dateIso: todayIso(now),
   };
 }

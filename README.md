@@ -30,7 +30,7 @@ The context menu appears only on supported pages. The keyboard shortcuts work wh
 |---|---|---|---|
 | Amazon.co.jp | `https://www.amazon.co.jp/dp/{ASIN}` | 【ASIN】 | `Shopping_Amazon` |
 | Yodobashi.com | `https://www.yodobashi.com/product/{18 digits}/` | 【商品コード】 | `Shopping_ヨドバシ` |
-| anything else | the page URL with the query string stripped | — | — |
+| anything else | the page URL without tracking parameters and the `#` part (the rest of the query is kept, since many shops name the product there) | — | — |
 
 ## The task it writes
 
@@ -87,7 +87,7 @@ Shortcuts can be changed at `chrome://extensions/shortcuts`. Chrome clears an as
 - The token and the settings live in that Chrome's `chrome.storage.local` only. They are not synced to other devices, and they are deleted with the extension.
 - Since 2.1.0 the token is **stored encrypted with AES-GCM**. The key is kept in the same Chrome (the extension's IndexedDB), so this **does not protect the token from anyone who can use this PC, or from malware running on it**. What it does is keep the token from sitting in Chrome's storage files, and in copies or backups of them, as readable text. Do not use the extension in a shared Chrome profile, and if the token may have leaked, issue a new one in Todoist and paste it again.
 - The settings page never shows the saved token; it only says that one is saved.
-- Query strings and tracking parameters are stripped from the URL before it is saved. No affiliate tags are added.
+- Products on the supported shops are saved with the normalised product URL. For any other page, tracking parameters (`utm_*`, `fbclid`, `gclid` and the like) and the `#` part are stripped before the URL is saved; the rest of the query is kept, since many shops name the product there (since 2.2.1). No affiliate tags are added.
 - Privacy policy: https://trackrail.jp/privacy-shop-clipper-for-todoist/
 
 ### Permissions

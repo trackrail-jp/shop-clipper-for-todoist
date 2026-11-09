@@ -328,13 +328,13 @@ test('draftFromPage falls back to the cleaned page title and generic pages', () 
   const noTitleYodo = draftFromPage({ ...YODOBASHI_PAGE, title: '' }, normalizeSettings(), NOW);
   assert.equal(noTitleYodo.fullTitle, YODOBASHI_PAGE.title); // via yodobashi.cleanPageTitle
   const generic = draftFromPage(
-    { url: 'https://example.com/a?x=1', pageTitle: 'Example ページ', price: '￥1' },
+    { url: 'https://example.com/a?x=1&utm_source=news#top', pageTitle: 'Example ページ', price: '￥1' },
     { titleLimit: 0 },
     NOW,
   );
   assert.equal(generic.site, null);
   assert.equal(generic.code, null);
-  assert.equal(generic.url, 'https://example.com/a');
+  assert.equal(generic.url, 'https://example.com/a?x=1'); // 2.2.1: only tracking and # go
   assert.equal(generic.price, null);
   assert.equal(generic.name, 'Example ページ');
   // A ヨドバシ page that is not a product page (レビュー) stays codeless.
@@ -413,12 +413,12 @@ test('buildTaskFromDraft applies edited name and price from the popup', () => {
 
 test('buildTaskFromDraft on a page no adapter claims: ページ名 + 取込元 only', () => {
   const draft = draftFromPage(
-    { url: 'https://example.com/a?x=1', pageTitle: 'Example ページ' },
+    { url: 'https://webshop.montbell.jp/goods/disp.php?product_id=1124184&utm_source=x', pageTitle: 'Example ページ' },
     normalizeSettings(),
     NOW,
   );
   const payload = buildTaskFromDraft(draft, {});
-  assert.equal(payload.content, '[Example ページ](https://example.com/a)');
+  assert.equal(payload.content, '[Example ページ](https://webshop.montbell.jp/goods/disp.php?product_id=1124184)');
   assert.equal(payload.description, '**【ページ名】**\nExample ページ\n\n**【取込元】**\nChrome拡張');
 });
 

@@ -81,6 +81,32 @@ test('stripQuery drops search and hash, empty on invalid', () => {
   assert.equal(lib.stripQuery('::nope::'), '');
 });
 
+test('cleanPageUrl keeps the query that names the product, drops tracking and the fragment', () => {
+  // 2026-11-09: six モンベル links had landed as disp.php with no product_id.
+  assert.equal(
+    lib.cleanPageUrl('https://webshop.montbell.jp/goods/disp.php?product_id=1124184#tab'),
+    'https://webshop.montbell.jp/goods/disp.php?product_id=1124184',
+  );
+  assert.equal(
+    lib.cleanPageUrl('https://example.com/a?utm_source=x&id=7&UTM_Medium=y&fbclid=z&&gclid=1#y'),
+    'https://example.com/a?id=7',
+  );
+  assert.equal(lib.cleanPageUrl('https://example.com/a?utm_source=x#y'), 'https://example.com/a');
+  assert.equal(lib.cleanPageUrl('https://example.com/a?'), 'https://example.com/a');
+  assert.equal(lib.cleanPageUrl('https://example.com?x=1'), 'https://example.com/?x=1');
+  // Kept pairs stay as written; a key that does not decode is compared as is.
+  assert.equal(
+    lib.cleanPageUrl('https://example.com/a?q=%E9%9D%B4+a&%ZZ=1'),
+    'https://example.com/a?q=%E9%9D%B4+a&%ZZ=1',
+  );
+  assert.equal(lib.cleanPageUrl('https://example.com/a?utm%5Fsource=x'), 'https://example.com/a');
+  assert.equal(lib.cleanPageUrl('https://example.com/a#b?c'), 'https://example.com/a');
+  assert.equal(lib.cleanPageUrl('::nope::'), '');
+  assert.ok(lib.isTrackingParam('utm_campaign'));
+  assert.ok(lib.isTrackingParam('GCLID'));
+  assert.ok(!lib.isTrackingParam('product_id'));
+});
+
 test('cleanPrice normalises and rejects placeholders', () => {
   assert.equal(lib.cleanPrice(' ￥999 '), '￥999');
   for (const p of ['', 'N/A', 'NA', '-', '—', null, undefined]) assert.equal(lib.cleanPrice(p), null);

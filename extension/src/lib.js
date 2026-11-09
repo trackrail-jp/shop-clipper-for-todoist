@@ -147,6 +147,64 @@ export function stripQuery(url) {
   }
 }
 
+// Query keys that only say where a click came from (ads, newsletters, social
+// sites). cleanPageUrl drops them. The Android app keeps the same list in
+// core/Urls.kt - change both.
+export const TRACKING_PARAMS = Object.freeze([
+  'fbclid',
+  'gclid',
+  'dclid',
+  'gbraid',
+  'wbraid',
+  'gad_source',
+  'yclid',
+  'msclkid',
+  'twclid',
+  'ttclid',
+  'igshid',
+  'srsltid',
+  'mc_cid',
+  'mc_eid',
+  '_ga',
+  '_gl',
+  'spm',
+  'ref_src',
+]);
+
+export function isTrackingParam(name) {
+  const key = String(name).toLowerCase();
+  return key.startsWith('utm_') || TRACKING_PARAMS.includes(key);
+}
+
+// The key of one "key=value" pair, decoded for the comparison only.
+function paramName(pair) {
+  const raw = pair.split('=')[0].replace(/\+/g, ' ');
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw; // a stray "%": compare it as written
+  }
+}
+
+// The URL saved for a page no shop adapter claims (2.2.1). The fragment and the
+// tracking parameters go; the rest of the query stays as written, because many
+// shops name the product there (モンベル disp.php?product_id=…). Up to 2.2.0
+// the whole query was dropped, and such links opened the shop's top page.
+export function cleanPageUrl(url) {
+  try {
+    const u = new URL(url);
+    const kept = u.search
+      .slice(1)
+      .split('&')
+      .filter((pair) => pair && !isTrackingParam(paramName(pair)));
+    u.search = kept.join('&');
+    u.hash = '';
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
 export function cleanPrice(price) {
   const p = collapse(price);
   if (!p || ['N/A', 'NA', '-', '—'].includes(p)) return null;
