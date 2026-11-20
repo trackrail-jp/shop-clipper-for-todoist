@@ -109,7 +109,7 @@ Node.js 22.8 or newer. No dependencies.
 npm test
 ```
 
-`node --test` runs `test/*.test.js` and **fails below 90% branch, line and function coverage** for `extension/src` and `scripts`. `popup.js` and `options.js` are screen wiring and are excluded from coverage — they are checked in a real Chrome instead. GitHub Actions runs the tests on Node 22 and 24 for every push.
+`node --test` runs `test/*.test.js` and **fails below 90% branch, line and function coverage** for `extension/src` and `scripts`. `popup.js` and `options.js` are screen wiring and are excluded from coverage — they are checked in a real Chrome instead. GitHub Actions runs the tests on Node 22, 24 and 26 for every push.
 
 The Japanese [README.ja.md](./README.ja.md) is the reference for development: folder layout, how to add a shop adapter, what to watch when changing settings or shortcuts, and the release procedure.
 

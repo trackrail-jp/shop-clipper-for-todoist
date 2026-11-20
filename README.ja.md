@@ -108,7 +108,7 @@ npm test
 - `test/manifest.test.js` は、手で書く `manifest.json` と実装の食い違い（ショートカット名・対応サイトの権限・版）を検査します
 - `manifest.json` の `key` は、パッケージ化されていない開発版の拡張 ID を固定する公開鍵です（2.1.1 から）。これが無いと ID はフォルダの場所で決まり、ID が変わるとトークン・設定・ショートカットが引き継がれません。`key` を消したり変えたりしても同じことが起きるので、`test/manifest.test.js` が ID を検査します
 - `test/encoding.test.js` は、テキストファイルが UTF-8・LF・BOM なしであることを検査します
-- GitHub Actions で push のたびに Node 22 / 24 のテストが走ります
+- GitHub Actions で push のたびに Node 22 / 24 / 26 のテストが走ります
 
 ### フォルダ構成
 
