@@ -56,6 +56,7 @@ Todoist 公式拡張の右クリック追加は「ページタイトル＋長い
 ## インストール
 
 - **Chrome ウェブストア版**: 準備中です
+- **Firefox（140 以上）**: Firefox のアドオンのストアにはまだ出していません。試すときは `npm run package:firefox` で作った `dist/shop-clipper-for-todoist-<版>-firefox.zip` を、Firefox の `about:debugging` →「この Firefox」→「一時的なアドオンを読み込む」で選びます（一時的なアドオンは Firefox を閉じると消えます）
 - **開発版（このリポジトリから）**
   1. このリポジトリを取得する（`git clone` または「Code → Download ZIP」）
   2. Chrome で `chrome://extensions` を開き、右上の「デベロッパー モード」をオンにする
@@ -133,7 +134,7 @@ extension/            … Chrome に読み込むのはここだけ
     options.html / .js… 設定画面
     ui.css
 scripts/
-  package.js          … ストアに上げる zip を作る（npm run package）
+  package.js          … ストアに上げる zip を作る（npm run package。Firefox 用は npm run package:firefox）
 test/                 … Node 組み込みテストランナー用
 ```
 
@@ -162,6 +163,10 @@ test/                 … Node 組み込みテストランナー用
 - **ショートカットを増やす・名前を変えるときは**、`manifest.json` の `commands` と `background.js` の `COMMAND_*` を揃える（`test/manifest.test.js` が検査する）。Chrome の予約コマンド `_execute_action` は使わない（`chrome://extensions/shortcuts` に何のキーか分からない名前で出る）
 - **説明欄の書式は**、ブロックの間の空行を落とさない・`- ` の箇条書きにしない（Todoist の表示で次の見出しが前のブロックに吸い込まれる）
 - `contextMenus.create` / `update` は必ずコールバックを渡して `runtime.lastError` を読む（読まないと「Unchecked runtime.lastError」が出る）
+- **Firefox**: コードは Chrome と同じものが動く（Firefox は `chrome.*` も Promise で返す。`background.js` はサービスワーカーではなく、バックグラウンドのスクリプトとして動く）。Firefox だけの設定は `scripts/package.js` の `FIREFOX` に置き、`manifest.json` には書かない（Chrome の zip を変えないため）。アドオンの ID `shop-clipper-for-todoist@trackrail.jp` は、AMO に出した後は変えられない
+  - **Todoist に送るものを変えたら `FIREFOX.dataCollection` も直す**。Firefox はインストールの画面に出す。今は認証情報（API トークン）・閲覧の履歴（ページの URL）・ウェブサイトの内容（商品名・価格）で、Chrome ウェブストアと Edge の申告と同じ
+  - Firefox には `storage.local.setAccessLevel` が無い（Firefox 161 で確かめた）。`restrictStorage` は警告を出して続ける。この拡張はコンテンツスクリプトを置かないので、困ることはない（トークンは暗号化してある）
+  - Firefox の利用者は、サイトへのアクセスを後から外せる。Todoist の API は拡張からの呼び出しを受け付ける（CORS。2026-12-02 に確かめた）。外したときにページを読むのは、ツールバー・右クリック・ショートカットで操作したときの `activeTab` で足りる見込みなので、アクセスを求め直す作りは入れていない（Go さんが Firefox で確かめる）
 
 ### リリース
 
@@ -171,6 +176,7 @@ test/                 … Node 組み込みテストランナー用
    - `manifest.json` は `key` を外して入れる（ストアは `key` 入りの manifest を受け付けない。ストアの版の ID はストアが決める）。ほかのファイルはそのまま入る
    - zip の中の区切りは必ず `/`。Windows PowerShell 5.1 の `Compress-Archive` は `\` で書くことがあるので使わない
    - ファイルの並びと日時を固定しているので、同じソースからは同じ zip ができる（依存パッケージなし・`node:zlib` だけ）
+3. Firefox 用は `npm run package:firefox` で `dist/shop-clipper-for-todoist-<version>-firefox.zip` を作る。中のファイルは 2. の zip と同じで、`manifest.json` だけを組み替える（`key` と `minimum_chrome_version` を外し、`background` の `service_worker` を `scripts` にし、`browser_specific_settings`〔アドオンの ID・Firefox 140 以上・Android 142 以上・送るデータの申告〕を足す）。出す前に Mozilla の addons-linter でエラー 0・警告 0 を確かめる
 
 ---
 

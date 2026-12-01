@@ -1,5 +1,10 @@
 # 変更履歴
 
+## Firefox 版（2026-12-02・拡張の中身は 2.2.1 のまま）
+
+- （開発）`npm run package:firefox` で Firefox のアドオン（AMO）用の zip を作れるようにした。中のファイルは Chrome の zip と同じで、`manifest.json` だけを組み替える（`key`・`minimum_chrome_version` を外し、`background` をスクリプトにし、アドオンの ID `shop-clipper-for-todoist@trackrail.jp`・Firefox 140 以上〔Android は 142 以上〕・送るデータの申告〔認証情報・閲覧の履歴・ウェブサイトの内容〕を足す）。Chrome と Edge の zip は 1 バイトも変わらない
+- Firefox のアドオンのストアにはまだ出していない
+
 ## 2.2.1 — 2026-11-09
 
 ストアでは 2.0.0 の次の版（2.1.0〜2.2.0 の変更もこの版で届く）。

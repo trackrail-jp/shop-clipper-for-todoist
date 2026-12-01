@@ -64,6 +64,7 @@ Chrome拡張（Amazon商品ページ）
 ## Install
 
 - **Chrome Web Store**: not published yet.
+- **Firefox** (140 or newer): not on Firefox Add-ons yet. To try it, run `npm run package:firefox`, then in Firefox open `about:debugging` → This Firefox → Load Temporary Add-on… and choose `dist/shop-clipper-for-todoist-<version>-firefox.zip`. A temporary add-on is removed when Firefox closes.
 - **From this repository**
   1. Get the repository (`git clone`, or Code → Download ZIP).
   2. Open `chrome://extensions` and turn on **Developer mode**.
@@ -110,6 +111,8 @@ npm test
 ```
 
 `node --test` runs `test/*.test.js` and **fails below 90% branch, line and function coverage** for `extension/src` and `scripts`. `popup.js` and `options.js` are screen wiring and are excluded from coverage — they are checked in a real Chrome instead. GitHub Actions runs the tests on Node 22, 24 and 26 for every push.
+
+`npm run package` writes the zip uploaded to the Chrome Web Store and Microsoft Edge Add-ons, and `npm run package:firefox` the one for Firefox Add-ons (`dist/`). Both hold the same files; only `manifest.json` is rewritten for Firefox.
 
 The Japanese [README.ja.md](./README.ja.md) is the reference for development: folder layout, how to add a shop adapter, what to watch when changing settings or shortcuts, and the release procedure.
 

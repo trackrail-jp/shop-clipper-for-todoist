@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, inflateRawSync } from 'node:zlib';
-import { DOS_DATE, buildZip, listFiles, packageExtension, storeManifest } from '../scripts/package.js';
+import {
+  DOS_DATE, FIREFOX, buildZip, firefoxManifest, listFiles, packageExtension, storeManifest, targetFromArgs,
+} from '../scripts/package.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EXT = join(ROOT, 'extension');
@@ -82,6 +84,95 @@ test('npm run package zips exactly the extension folder, manifest at the root', 
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test('the Chrome and Edge zip carries nothing for Firefox', () => {
+  const out = tempDir();
+  try {
+    const { file } = packageExtension({ outDir: out });
+    const shipped = JSON.parse(readZip(readFileSync(file)).find((e) => e.name === 'manifest.json').data.toString('utf8'));
+    assert.ok(!('browser_specific_settings' in shipped), 'Firefox settings stay out of the Chrome manifest');
+    assert.equal(shipped.minimum_chrome_version, '120');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('npm run package:firefox zips the same files, with the manifest rewritten for Firefox', () => {
+  const out = tempDir();
+  try {
+    const chrome = packageExtension({ outDir: out });
+    const { file, names, bytes } = packageExtension({ outDir: out, target: 'firefox' });
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+    assert.ok(file.endsWith(`${pkg.name}-${pkg.version}-firefox.zip`), file);
+    assert.notEqual(file, chrome.file, 'the Firefox zip does not overwrite the Chrome one');
+    const buf = readFileSync(file);
+    assert.equal(buf.length, bytes);
+    const entries = readZip(buf);
+    assert.deepEqual(entries.map((e) => e.name), names);
+    assert.deepEqual(names, chrome.names, 'both zips hold the same files');
+    for (const e of entries) {
+      const source = readFileSync(join(EXT, ...e.name.split('/')));
+      if (e.name !== 'manifest.json') {
+        assert.deepEqual(e.data, source, `${e.name} content`);
+        continue;
+      }
+      const { key, minimum_chrome_version: min, ...rest } = JSON.parse(source.toString('utf8'));
+      const shipped = JSON.parse(e.data.toString('utf8'));
+      assert.ok(key && min, 'the source manifest is the Chrome one');
+      assert.ok(!('key' in shipped) && !('minimum_chrome_version' in shipped), 'Chrome-only keys stay out');
+      const { browser_specific_settings: firefox, background, ...others } = shipped;
+      const { background: worker, ...sourceRest } = rest;
+      assert.deepEqual(others, sourceRest, 'everything else in manifest.json ships as is');
+      assert.deepEqual(worker, { service_worker: 'src/background.js', type: 'module' }, 'the source runs a service worker');
+      assert.deepEqual(background, { scripts: ['src/background.js'], type: 'module' }, 'Firefox runs it as a background script');
+      assert.deepEqual(firefox, {
+        gecko: {
+          id: 'shop-clipper-for-todoist@trackrail.jp',
+          strict_min_version: '140.0',
+          data_collection_permissions: { required: ['authenticationInfo', 'browsingActivity', 'websiteContent'] },
+        },
+        gecko_android: { strict_min_version: '142.0' },
+      });
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('firefoxManifest turns a background service worker into a background script of the same type', () => {
+  const settings = { id: 'x@example.com', minVersion: '140.0', androidMinVersion: '142.0', dataCollection: { required: ['websiteContent'] } };
+  const source = Buffer.from(JSON.stringify({
+    name: 'x', key: 'QUJD', minimum_chrome_version: '120', background: { service_worker: 'src/background.js', type: 'module' },
+  }));
+  const shipped = JSON.parse(firefoxManifest(source, settings).toString('utf8'));
+  assert.deepEqual(shipped.background, { scripts: ['src/background.js'], type: 'module' });
+  assert.equal(shipped.browser_specific_settings.gecko.id, 'x@example.com');
+  assert.deepEqual(shipped.browser_specific_settings.gecko.data_collection_permissions, { required: ['websiteContent'] });
+  assert.deepEqual(Object.keys(shipped), ['name', 'background', 'browser_specific_settings']);
+  const page = JSON.parse(firefoxManifest(Buffer.from('{"name":"x","background":{"scripts":["a.js"]}}'), settings).toString('utf8'));
+  assert.deepEqual(page.background, { scripts: ['a.js'] }, 'background scripts are left alone');
+  const none = JSON.parse(firefoxManifest(Buffer.from('{"name":"x"}')).toString('utf8'));
+  assert.ok(!('background' in none), 'no background is added');
+  assert.equal(none.browser_specific_settings.gecko.id, FIREFOX.id);
+  assert.match(firefoxManifest(Buffer.from('{"name":"x"}')).toString('utf8'), /^\{\n {2}"name": "x",\n[\s\S]*\}\n$/);
+});
+
+test('the Firefox add-on ID is pinned: it cannot change once the add-on is on AMO', () => {
+  assert.equal(FIREFOX.id, 'shop-clipper-for-todoist@trackrail.jp');
+  assert.deepEqual(
+    FIREFOX.dataCollection,
+    { required: ['authenticationInfo', 'browsingActivity', 'websiteContent'] },
+    'the token, the page URL and what is read from the page go to Todoist (as on the Chrome Web Store and Edge)',
+  );
+});
+
+test('the package target comes from --target, chrome by default, and an unknown one is refused', () => {
+  assert.equal(targetFromArgs([]), 'chrome');
+  assert.equal(targetFromArgs(['--target=firefox']), 'firefox');
+  assert.equal(targetFromArgs(['--target', 'firefox']), 'firefox');
+  assert.equal(targetFromArgs(['--other']), 'chrome');
+  assert.throws(() => packageExtension({ outDir: tmpdir(), target: 'safari' }), /unknown target "safari"/);
 });
 
 test('the same source always gives the same zip bytes', () => {
