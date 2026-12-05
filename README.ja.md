@@ -56,7 +56,7 @@ Todoist 公式拡張の右クリック追加は「ページタイトル＋長い
 ## インストール
 
 - **Chrome ウェブストア版**: 準備中です
-- **Firefox（140 以上）**: Firefox のアドオンのストアにはまだ出していません。試すときは `npm run package:firefox` で作った `dist/shop-clipper-for-todoist-<版>-firefox.zip` を、Firefox の `about:debugging` →「この Firefox」→「一時的なアドオンを読み込む」で選びます（一時的なアドオンは Firefox を閉じると消えます）
+- **Firefox（140 以上）**: [Firefox アドオン](https://addons.mozilla.org/ja/firefox/addon/shop-clipper-for-todoist/)から入れます。このリポジトリの版を試すときは `npm run package:firefox` で作った `dist/shop-clipper-for-todoist-<版>-firefox.zip` を、Firefox の `about:debugging` →「この Firefox」→「一時的なアドオンを読み込む」で選びます（一時的なアドオンは Firefox を閉じると消えます）
 - **開発版（このリポジトリから）**
   1. このリポジトリを取得する（`git clone` または「Code → Download ZIP」）
   2. Chrome で `chrome://extensions` を開き、右上の「デベロッパー モード」をオンにする
