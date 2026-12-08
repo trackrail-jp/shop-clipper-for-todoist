@@ -63,7 +63,8 @@ Chrome拡張（Amazon商品ページ）
 
 ## Install
 
-- **Chrome Web Store**: not published yet.
+- **Chrome** (Japan only): [Chrome Web Store](https://chromewebstore.google.com/detail/fbnaffheinfffngfmimgelemnmfihdhg).
+- **Microsoft Edge** (Japan only): [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/pekcligbeejdbijmbafiafddfoppojbc).
 - **Firefox** (140 or newer): [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/shop-clipper-for-todoist/). To try a build from this repository instead, run `npm run package:firefox`, then in Firefox open `about:debugging` → This Firefox → Load Temporary Add-on… and choose `dist/shop-clipper-for-todoist-<version>-firefox.zip`. A temporary add-on is removed when Firefox closes.
 - **From this repository**
   1. Get the repository (`git clone`, or Code → Download ZIP).

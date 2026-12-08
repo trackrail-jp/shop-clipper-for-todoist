@@ -55,7 +55,8 @@ Todoist 公式拡張の右クリック追加は「ページタイトル＋長い
 
 ## インストール
 
-- **Chrome ウェブストア版**: 準備中です
+- **Chrome（日本のみ）**: [Chrome ウェブストア](https://chromewebstore.google.com/detail/fbnaffheinfffngfmimgelemnmfihdhg)から入れます
+- **Microsoft Edge（日本のみ）**: [Microsoft Edge アドオン](https://microsoftedge.microsoft.com/addons/detail/pekcligbeejdbijmbafiafddfoppojbc)から入れます
 - **Firefox（140 以上）**: [Firefox アドオン](https://addons.mozilla.org/ja/firefox/addon/shop-clipper-for-todoist/)から入れます。このリポジトリの版を試すときは `npm run package:firefox` で作った `dist/shop-clipper-for-todoist-<版>-firefox.zip` を、Firefox の `about:debugging` →「この Firefox」→「一時的なアドオンを読み込む」で選びます（一時的なアドオンは Firefox を閉じると消えます）
 - **開発版（このリポジトリから）**
   1. このリポジトリを取得する（`git clone` または「Code → Download ZIP」）
@@ -156,7 +157,7 @@ test/                 … Node 組み込みテストランナー用
   - 出すのは「登録先を選ぶ」画面の完了画面だけ。Chrome の通知には出さない。インストールや更新のときにページを開かない
   - 表示しているページや商品の情報で選ばない（日付で選ぶ）。文言は拡張に同梱し、外から読み込まない
   - つなぎ先は https だけ。追跡用のパラメータやアフィリエイトのコードを付けない。Amazon などのリンクが主体のページへはつながない
-  - 寄付のリンクは拡張の中に置かない（寄付は README の GitHub Sponsors だけ）。ストアの申告は非トレーダーで、トレーダーにすると氏名・住所が掲載ページに公開されるため（2026-10-14 Go さん決定）
+  - 寄付のリンクは拡張の中に置かない（寄付は README の GitHub Sponsors だけ）。ストアの申告は非トレーダーで、トレーダーにすると氏名・住所が掲載ページに公開されるため（2026-10-14 決定）
   - レビューや評価への見返りを書かない
 - **API トークンを平文で保存しない**。保存と読み込みは `core.js` の `saveSettings` / `loadSettings` だけを通す（`secret.js` で暗号化し、鍵は `keystore.js` が IndexedDB に置く）。`chrome.storage` のキーは `tokenSealed`。`token` は 2.0.0 以前の平文で、読み込み時に暗号化して消す
 - **設定画面にトークンを戻さない**（`test/ui.test.js` が検査）。暗号化について書くときは、効き目の限界（鍵も同じ PC の中）を必ず並べて書く
@@ -166,7 +167,7 @@ test/                 … Node 組み込みテストランナー用
 - **Firefox**: コードは Chrome と同じものが動く（Firefox は `chrome.*` も Promise で返す。`background.js` はサービスワーカーではなく、バックグラウンドのスクリプトとして動く）。Firefox だけの設定は `scripts/package.js` の `FIREFOX` に置き、`manifest.json` には書かない（Chrome の zip を変えないため）。アドオンの ID `shop-clipper-for-todoist@trackrail.jp` は、AMO に出した後は変えられない
   - **Todoist に送るものを変えたら `FIREFOX.dataCollection` も直す**。Firefox はインストールの画面に出す。今は認証情報（API トークン）・閲覧の履歴（ページの URL）・ウェブサイトの内容（商品名・価格）で、Chrome ウェブストアと Edge の申告と同じ
   - Firefox には `storage.local.setAccessLevel` が無い（Firefox 161 で確かめた）。`restrictStorage` は警告を出して続ける。この拡張はコンテンツスクリプトを置かないので、困ることはない（トークンは暗号化してある）
-  - Firefox の利用者は、サイトへのアクセスを後から外せる。Todoist の API は拡張からの呼び出しを受け付ける（CORS。2026-12-02 に確かめた）。外したときにページを読むのは、ツールバー・右クリック・ショートカットで操作したときの `activeTab` で足りる見込みなので、アクセスを求め直す作りは入れていない（Go さんが Firefox で確かめる）
+  - Firefox の利用者は、サイトへのアクセスを後から外せる。Todoist の API は拡張からの呼び出しを受け付ける（CORS。2026-12-02 に確かめた）。外したときにページを読むのは、ツールバー・右クリック・ショートカットで操作したときの `activeTab` で足りる見込みなので、アクセスを求め直す作りは入れていない（作者が Firefox で確かめる）
 
 ### リリース
 
